@@ -1,8 +1,8 @@
 {
-  "app": "starter",
-  "name": "NeoCloud starter",
+  "app": "notebooks",
+  "name": "Notebooks",
+  "description": "Read and write Markdown notes with links, backlinks and tags.",
   "version": "0.0.0-dev",
-  "description": "A minimal NeoCloud HTTP application.",
-  "entry": "main.luau",
-  "apis": ["neocloud:http"]
+  "apis": ["neocloud:http", "neocloud:sql", "lib:json", "lib:unicode"],
+  "resource_allowlist": ["kv://apps/registry"]
 }

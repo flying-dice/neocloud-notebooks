@@ -1,0 +1,13 @@
+{
+  "name": "neocloud-notebooks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python3 scripts/build_web.py"
+  },
+  "dependencies": {
+    "framework7": "9.4.0",
+    "framework7-icons": "5.0.5",
+    "markdown-it": "15.0.3"
+  }
+}

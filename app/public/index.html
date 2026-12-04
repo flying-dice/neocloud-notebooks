@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Notebooks</title>
+  <link rel="stylesheet" href="vendor/framework7-bundle.min.css">
+  <link rel="stylesheet" href="vendor/framework7-icons.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <aside class="panel panel-left panel-cover panel-init" aria-label="Library">
+      <div class="view"><div class="page">
+        <div class="navbar"><div class="navbar-inner"><div class="title">Notebooks</div>
+          <div class="right"><button class="link" data-action="notebook-menu" aria-label="Notebook actions"><i class="f7-icons" aria-hidden="true">ellipsis_circle</i></button></div></div>
+        </div>
+        <div class="page-content"><div id="library"></div></div>
+      </div></div>
+    </aside>
+    <main class="view view-main">
+      <div class="page">
+        <div class="navbar"><div class="navbar-inner">
+          <div class="left">
+            <button class="link panel-open sidebar-toggle" data-panel=".panel-left" aria-label="Library"><i class="f7-icons" aria-hidden="true">sidebar_left</i></button>
+            <button class="link note-back" data-action="back" aria-label="Notes list"><i class="f7-icons" aria-hidden="true">chevron_left</i></button>
+          </div>
+          <div class="title">Notebooks</div>
+          <div class="right">
+            <button class="link compose" data-action="compose" aria-label="New Note"><i class="f7-icons" aria-hidden="true">square_pencil</i></button>
+            <button class="link detail-action" data-action="bookmark" aria-label="Bookmark"><i class="f7-icons" aria-hidden="true">bookmark</i></button>
+            <button class="link detail-action" data-action="note-menu" aria-label="Note actions"><i class="f7-icons" aria-hidden="true">ellipsis</i></button>
+          </div>
+        </div></div>
+        <div class="page-content workspace">
+          <section class="note-list" aria-label="Notes">
+            <div id="list-header"></div>
+            <form class="searchbar searchbar-inline" role="search">
+              <div class="searchbar-inner">
+                <div class="searchbar-input-wrap">
+                  <input type="search" id="search" aria-label="Find a note" maxlength="200" placeholder="Find a note">
+                  <i class="searchbar-icon"></i><span class="input-clear-button"></span>
+                </div>
+              </div>
+            </form>
+            <div id="note-list"></div>
+          </section>
+          <section class="note-detail" id="detail" aria-label="Note"></section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="vendor/framework7-bundle.min.js"></script>
+  <script src="vendor/markdown-it.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

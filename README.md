@@ -1,25 +1,28 @@
-# NeoCloud application template
+# NeoCloud Notebooks
 
-Use this GitHub template to create an independent NeoCloud app. The starter exposes a small HTTP endpoint so you can verify packaging, release, and installation before writing product code.
+Notebooks keeps Markdown notes in separate libraries. Readers can follow links, browse tags and backlinks, and tick tasks. The writer autosaves and retains a draft if saving fails or an outside change conflicts.
 
-## Initialise and develop
-
-1. Select **Use this template** in GitHub and clone the generated repository.
-2. Set `app`, `name`, and `description` in `app/neocloud.json`. The manifest supplies the archive prefix and catalog metadata. Declare only the platform modules and resource URI permissions that the application needs.
-3. Replace the [starter requirements](requirements/index.md) with the app's vault. For a UI app, finish the reviewed SwiftUI prototype and target-device verification before building the web UI. [Product Requirements and UX Design](https://flying-dice.atlassian.net/wiki/spaces/NEOC/pages/47874049)
-4. Put the Luau entry at `app/main.luau`, or point `entry` to its location. Place web assets under `app/public/` when the app needs them.
-
-Run the packager tests and build an archive locally with Python 3.9 or newer.
+## Run locally
 
 ```sh
-python3 -m unittest discover -s tests
-python3 scripts/package_release.py v0.0.0-dev dist
+npm ci --ignore-scripts
+npm run build
+neocloud dev app
 ```
 
-Use `neocloud deploy app --url "$NEOCLOUD_URL" --grant-declared` against a scratch node where you can grant the declared modules. Query `GET /apps/<app>/api/health` to check the starter. [NeoCloud manual](https://github.com/flying-dice/neoc/blob/main/crates/neocloud/README.md#the-catalog-apps-from-release-archives)
+The browser uses Framework7 9.4.0 and Markdown-it with HTML disabled. Browser assets are bundled at release time. Notebooks stores its contents in its own NeoCloud Postgres schema. Its four agent routes are listed in the [agent requirements](requirements/designs/001-agent-notes.md).
 
-## Release and install
+Run the integration tests against a disposable app. The test creates and deletes a notebook.
 
-Push a new `vX.Y.Z` tag. GitHub Actions runs the checks and publishes `<app>-X.Y.Z.tar.gz` using its repository token. A tag such as `v0.1.0-rc.1` publishes a prerelease.
+```sh
+NOTEBOOKS_TEST_API=http://127.0.0.1:8080/apps/notebooks/api/ python3 -m unittest discover -s tests
+```
 
-In NeoCloud, choose **Projects → Add from releases**, select **GitHub**, enter your repository and set the asset pattern to `<app>-*.tar.gz`. NeoCloud can read public repositories anonymously within GitHub’s rate limit. A token with read access to repository contents raises that limit. For a private repository, give NeoCloud a token with read access to its contents. Accept the app's declared modules on first install.
+## Port status
+
+This prerelease covers reading and writing, notebook creation and deletion, wiki links and title changes, tags, search, bookmarks and backlinks. API tests cover link rewrites outside code, agent append and search, and stale-write rejection. Browser checks covered the two approval viewports, task and backlink rendering, and autosave.
+
+The Graph currently shows connected notes in cards. A spatial graph, complete assistive-technology and touch verification, and the entire failure-recovery matrix remain to be verified or completed.
+
+- [Requirements vault](requirements/index.md)
+- [Approval evidence and comparison](requirements/approval/index.md)
