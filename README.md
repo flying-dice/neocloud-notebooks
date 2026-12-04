@@ -22,7 +22,7 @@ NOTEBOOKS_TEST_API=http://127.0.0.1:8080/apps/notebooks/api/ python3 -m unittest
 
 This prerelease covers reading and writing, notebook creation and deletion, wiki links and title changes, tags, search, bookmarks and backlinks. API tests cover link rewrites outside code, agent append and search, and stale-write rejection. Browser checks covered the two approval viewports, task and backlink rendering, and autosave.
 
-The Graph currently shows connected notes in cards. A spatial graph, complete assistive-technology and touch verification, and the entire failure-recovery matrix remain to be verified or completed.
+Graph shows each note and groups reciprocal references as one line. Complete assistive-technology and touch verification and the entire failure-recovery matrix remain to be verified.
 
 - [Requirements vault](requirements/index.md)
 - [Approval evidence and comparison](requirements/approval/index.md)

@@ -169,7 +169,7 @@ function filtered() {
 
 function libraryRow(title, symbol, action, value = '', count = '') {
   return `<li><a href="#library" class="item-link item-content external ${action === 'filter' && value === state.filter ? 'selected' : ''}"
-    data-action="${action}" data-value="${esc(value)}"><span class="item-media library-mark">${icon(symbol)}</span>
+    data-action="${action}" data-value="${esc(value)}" aria-label="${esc(title)}"><span class="item-media library-mark">${icon(symbol)}</span>
     <span class="item-inner"><span class="item-title">${esc(title)}</span><span class="item-after">${count}</span></span>
   </a></li>`;
 }
@@ -255,17 +255,44 @@ function readBody(note) {
 }
 
 function graph() {
-  const notes = sortedNotes();
-  const max = notes.slice(0, 20);
-  return `<div class="paper"><h1>Graph</h1><p class="meta">Links in ${esc(notebook()?.name)}</p>
-    <div class="graph-stage" role="list" aria-label="Linked notes">
-      ${max.map(note => {
-        const links = metadata(note.body).links;
-        return `<div class="card"><div class="card-content card-content-padding" role="listitem">
-          <button class="button button-tonal" data-action="note" data-id="${note.id}">${esc(note.title)}</button>
-          ${links.map(title => `<button class="button" data-action="follow" data-title="${esc(title)}">→ ${esc(title)}</button>`).join('')}
-        </div></div>`;
-      }).join('') || '<p>No notes are linked.</p>'}
+  const notes = [...state.notes].sort((a, b) => a.id - b.id);
+  if (!notes.length) {
+    return '<div class="paper"><h1>Graph</h1><p>A note is a dot and a link is a line. Write and link two notes to get started.</p></div>';
+  }
+  const width = 1000;
+  const height = 650;
+  const byTitle = new Map(notes.map(note => [fold(note.title), note]));
+  const positions = new Map();
+  const graphPoints = notes.map((note, index) => {
+    const ring = Math.floor(index / 12);
+    const slots = Math.min(12, notes.length - ring * 12);
+    const angle = (index % 12) * 2 * Math.PI / slots - Math.PI / 2 + ring * 0.3;
+    const distance = notes.length === 1 ? 0 : Math.max(.24, 1 - ring * 0.2);
+    const x = width / 2 + 358 * distance * Math.cos(angle);
+    const y = height / 2 + 252 * distance * Math.sin(angle);
+    positions.set(note.id, { x, y });
+    return `<button class="button graph-node ${note.id === state.note ? 'open-node' : ''}" data-action="note" data-id="${note.id}"
+      aria-label="Open ${esc(note.title)}" aria-current="${note.id === state.note}" title="${esc(note.title)}"
+      style="--node-left:${x/width*100}%;--node-top:${y/height*100}%">
+      <span class="graph-dot" aria-hidden="true"></span><span class="graph-label">${esc(note.title)}</span>
+    </button>`;
+  }).join('');
+  const used = new Set();
+  const lines = [];
+  for (const note of notes) {
+    for (const title of metadata(note.body).links) {
+      const other = byTitle.get(fold(title));
+      if (!other || other.id === note.id) continue;
+      const pair = [note.id,other.id].sort((a,b) => a-b).join(':');
+      if (used.has(pair)) continue;
+      used.add(pair);
+      const start = positions.get(note.id), end = positions.get(other.id);
+      lines.push(`<line x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}" />`);
+    }
+  }
+  return `<div class="paper"><h1>Graph</h1><p class="meta">${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${lines.length} ${lines.length === 1 ? 'link' : 'links'}</p>
+    <div class="card graph-network" aria-label="Notebook graph">
+      <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${graphPoints}
     </div></div>`;
 }
 function renderDetail(preserve = false) {

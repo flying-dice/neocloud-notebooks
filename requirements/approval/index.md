@@ -12,3 +12,5 @@ Framework7 provides the panel, navigation bar, lists, searchbar, segmented contr
 - [Framework7 Panel](https://framework7.io/docs/panel)
 - [Framework7 List](https://framework7.io/docs/list-view)
 - [Framework7 Searchbar](https://framework7.io/docs/searchbar)
+
+[Notebook Graph on iPad](actual/ipad-graph.png) records the browser verification of the network view. Four notes produce three unique links, and clicking a note dot opens its note. The approved review packet included the reading view.
