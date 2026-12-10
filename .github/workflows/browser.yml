@@ -19,7 +19,7 @@ jobs:
           - os: ubuntu-24.04
             browser: chromium
             install-flags: --with-deps
-          - os: macos-15
+          - os: macos-15-intel
             browser: webkit
             install-flags: ''
     steps:
