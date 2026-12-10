@@ -108,3 +108,10 @@ Grounded in a brief of what the current app does (people write and read notes, l
 Packaged browser acceptance passed in Chrome and WebKit. The approved iPad and iPhone reading views set the layout and spacing. The browser uses its own system chrome. Library and note actions use keyboard-accessible dialogs. The responsive checks use CSS pixels.
 
 See [approved designs](approval/index.md) and [window design](designs/002-notebooks-window.md).
+
+| Running Notebooks app | Light | Dark |
+| --- | --- | --- |
+| iPad | [Library, notes and reader](designs/images/notebooks-fleet-ipad-light.png) | [Library, notes and reader](designs/images/notebooks-fleet-ipad-dark.png) |
+| iPhone | [Reader](designs/images/notebooks-fleet-iphone-light.png) | [Reader](designs/images/notebooks-fleet-iphone-dark.png) |
+
+The screenshots show a clean-checkout release archive installed on NeoCloud. Its Markdown renderer, fonts and UI served from the app mount. The database-backed checks verified backlink rewrites on rename, agent edits, revision conflicts, search and notebook persistence after restart.
