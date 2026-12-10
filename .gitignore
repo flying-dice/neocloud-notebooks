@@ -7,4 +7,6 @@ dist/
 .DS_Store
 
 node_modules/
-app/public/vendor/
+app/public/vendor/*
+!app/public/vendor/markdown-it.min.js
+!app/public/vendor/markdown-it-LICENSE.txt

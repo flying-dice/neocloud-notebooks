@@ -1,6 +1,6 @@
-const app = new Framework7({ el: '#app', name: 'Notebooks', theme: 'ios', darkMode: 'auto', panel: { visibleBreakpoint: 900 } });
-app.views.create('.view-main');
-app.searchbar.create({ el: '.searchbar', customSearch: true });
+import './uikit.js';
+import './vendor/markdown-it.min.js';
+
 const md = window.markdownit({ html: false, linkify: true, breaks: true });
 const $el = selector => document.querySelector(selector);
 const searchInput = $el('#search');
@@ -10,15 +10,19 @@ const state = {
   notes: [], note: Number(params.get('note')) || null, showNote: params.has('note'),
   mode: 'Read', filter: '', search: '', error: '', draft: '', conflict: null, savingError: false,
 };
-const marks = { check: '', loading: 'Saving…', saved: 'Saved', conflict: 'Changed elsewhere' };
+const marks = { loading: 'Saving…', saved: 'Saved', conflict: 'Changed elsewhere' };
 let pendingSave;
 let saveRequest;
 let ready = false;
 const fold = string => String(string).trim().toLocaleLowerCase();
+function tagsIn(text) {
+  return [...text.matchAll(/(?<![\p{L}\p{N}#/])#([\p{L}\p{N}_/-]+)/gu)]
+    .filter(match => !/^\d+$/.test(match[1]));
+}
 const esc = string => String(string ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[c]);
-const icon = name => `<i class="f7-icons" aria-hidden="true">${name}</i>`;
+const icon = name => `<ui-image-view image="${name}" point-size="18" aria-hidden="true"></ui-image-view>`;
 const current = () => state.notes.find(note => note.id === state.note);
 const notebook = () => state.notebooks.find(item => item.id === state.notebook);
 
@@ -51,8 +55,43 @@ md.renderer.rules.link_open = (tokens, index, options, environment, renderer) =>
   return nativeLink(tokens, index, options, environment, renderer);
 };
 
-function metadata(body) {
-  const safe = [];
+md.core.ruler.after('text_join', 'notebook_tags', state => {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline') continue;
+    let inLink = false;
+    block.children = block.children.flatMap(token => {
+      if (token.type === 'link_open') inLink = true;
+      if (token.type === 'link_close') inLink = false;
+      if (inLink || token.type !== 'text') return [token];
+
+      const matches = tagsIn(token.content).filter(match => state.env.tags.has(fold(match[1])));
+      if (!matches.length) return [token];
+      const parts = [];
+      let offset = 0;
+      const append = (type, content) => {
+        if (!content) return;
+        const part = new state.Token(type, '', 0);
+        part.content = content;
+        part.level = token.level;
+        parts.push(part);
+      };
+      for (const match of matches) {
+        append('text', token.content.slice(offset, match.index));
+        append('notebook_tag', match[0]);
+        offset = match.index + match[0].length;
+      }
+      append('text', token.content.slice(offset));
+      return parts;
+    });
+  }
+});
+md.renderer.rules.notebook_tag = (tokens, index) => {
+  const tag = tokens[index].content;
+  return `<a href="#tag" data-action="filter" data-value="${esc(fold(tag))}" data-testid="inline-tag">${esc(tag)}</a>`;
+};
+
+function proseLines(body) {
+  const lines = [];
   let fence = '';
   for (const line of body.split('\n')) {
     const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
@@ -61,23 +100,35 @@ function metadata(body) {
       else if (fence[0] === marker[0] && marker.length >= fence.length) fence = '';
       continue;
     }
-    if (!fence) safe.push(line.replace(/(`+)(.*?)\1/g, ''));
+    if (!fence) lines.push(line);
   }
-  const source = safe.join('\n').replace(/https?:\/\/\S+/gi, '');
+  return lines;
+}
+
+function metadata(body) {
+  const source = proseLines(body).map(line => line.replace(/(`+)(.*?)\1/g, '')).join('\n').replace(/https?:\/\/\S+/gi, '');
   const links = Array.from(source.matchAll(/\[\[([^#|\]]+)(?:[#|][^\]]*)?\]\]/g), match => match[1].trim());
   const withoutLinks = source.replace(/\[\[[^\]]*\]\]/g, '');
-  const tags = Array.from(withoutLinks.matchAll(/(?:^|[^\p{L}\p{N}#/])#([\p{L}\p{N}_/-]+)/gu), match => fold(match[1]))
-    .filter(tag => !/^\d+$/.test(tag));
+  const tags = tagsIn(withoutLinks).map(match => fold(match[1]));
   return { links: [...new Set(links)], tags: [...new Set(tags)].sort() };
 }
+function backlinkExcerpt(candidate, target) {
+  const line = proseLines(candidate.body).find(line =>
+    metadata(line).links.some(title => fold(title) === fold(target)));
+  return line?.replace(/\[\[([^#|\]]+)(?:#[^|\]]*)?(?:\|([^\]]+))?\]\]/g, (_, title, label) => label || title).trim();
+}
+
 function short(body) {
   const lines = body.split('\n').map(line => line.trim()).filter(Boolean);
   return (lines.find(line => !line.startsWith('# ')) || lines[0] || '').replace(/[*_~`]/g, '').slice(0, 160);
 }
-function timestamp(time) {
+function timestamp(time, detail = false) {
   const date = new Date(time);
   const now = new Date();
-  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === now.toDateString()) {
+    const hours = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return detail ? `Today at ${hours}` : hours;
+  }
   const previous = new Date(now);
   previous.setDate(now.getDate() - 1);
   if (date.toDateString() === previous.toDateString()) return 'Yesterday';
@@ -102,7 +153,26 @@ function error(failure) {
   state.error = failure.message || String(failure);
   renderDetail(true);
 }
-function toast(message) { app.toast.create({ text: message, closeTimeout: 2300 }).open(); }
+let toastTimer;
+function toast(message) {
+  const region = $el('.toast');
+  region.textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { region.textContent = ''; }, 2300);
+}
+
+const compact = matchMedia('(width < 700px)');
+const wide = matchMedia('(width >= 900px)');
+function showLibrary(open, focus = true) {
+  const opened = open && !wide.matches;
+  $el('.workspace').classList.toggle('show-library', opened);
+  $el('.sidebar-toggle').setAttribute('aria-expanded', String(opened));
+  for (const pane of document.querySelectorAll('.note-list, .detail-pane')) {
+    pane.inert = opened;
+  }
+  if (focus) $el(opened ? '.library-back' : '.sidebar-toggle').focus();
+}
+wide.addEventListener('change', () => showLibrary(false, false));
 function syncRow(note) {
   const index = state.notes.findIndex(old => old.id === note.id);
   if (index === -1) state.notes.push(note);
@@ -138,7 +208,10 @@ async function refresh({ quiet = false } = {}) {
     if (state.filter.startsWith('#') && !state.notes.some(item => metadata(item.body).tags.includes(state.filter.slice(1)))) state.filter = '';
     render({ preserveEditor: state.mode === 'Write' && (unsaved || !before || latest?.revision === before.revision) });
   } catch (failure) {
-    if (!quiet) error(failure);
+    if (!quiet) {
+      if (!ready) renderNotes();
+      error(failure);
+    }
   } finally {
     refreshing = false;
   }
@@ -169,7 +242,7 @@ function filtered() {
 
 function libraryRow(title, symbol, action, value = '', count = '') {
   return `<li><a href="#library" class="item-link item-content external ${action === 'filter' && value === state.filter ? 'selected' : ''}"
-    data-action="${action}" data-value="${esc(value)}" aria-label="${esc(title)}"><span class="item-media library-mark">${icon(symbol)}</span>
+    data-action="${action}" data-value="${esc(value)}" data-testid="library-${action === 'filter' ? esc(value || 'all') : action}" aria-current="${action === 'filter' && value === state.filter}" aria-label="${esc(title)}"><span class="item-media library-mark">${icon(symbol)}</span>
     <span class="item-inner"><span class="item-title">${esc(title)}</span><span class="item-after">${count}</span></span>
   </a></li>`;
 }
@@ -192,20 +265,22 @@ function renderLibrary() {
   </ul></div>` : ''}`;
 }
 
+function tileColor(tag) {
+  if (!tag) return 'untagged';
+  const sum = Array.from(tag).reduce((total, char) => total * 31 + char.codePointAt(0) >>> 0, 0);
+  return ['teal', 'blue', 'purple'][sum % 3];
+}
+
 function renderNotes() {
   const notes = filtered();
   const title = state.filter === 'bookmarks' ? 'Bookmarked' : state.filter.startsWith('#') ? state.filter : 'All Notes';
-  $el('#list-header').innerHTML = `<header class="pane-heading">
-    <h1>${esc(title)}</h1><p class="meta">${notes.length} ${notes.length === 1 ? 'note' : 'notes'}</p>
-    <div class="heading-actions">
-      <button class="button button-tonal" data-action="compose" aria-label="New Note">${icon('square_pencil')}</button>
-      <button class="button button-tonal" data-action="goto">Go to Note</button>
-    </div></header>`;
+  $el('#list-title').textContent = title;
+  $el('#list-header').textContent = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
   $el('#note-list').innerHTML = notes.length ? `<div class="list media-list inset list-dividers-ios"><ul>
-    ${notes.map(note => `<li><a href="#note" data-action="note" data-id="${note.id}" class="item-link item-content note-row external ${note.id === state.note ? 'selected' : ''}">
-      <span class="item-media">${icon(/^\d{4}-\d\d-\d\d$/.test(note.title) ? 'calendar' : 'doc_text')}</span>
+    ${notes.map(note => `<li><a href="#note" data-testid="note-row" aria-current="${note.id === state.note}" data-action="note" data-id="${note.id}" class="item-link item-content note-row ${note.id === state.note ? 'selected' : ''}">
+      <span class="item-media tile" data-color="${tileColor(metadata(note.body).tags[0])}">${icon(/^(?:\d{4}-\d\d-\d\d|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4})$/.test(note.title) ? 'calendar' : 'doc_text')}</span>
       <span class="item-inner"><span class="item-title-row">
-      <span class="item-title note-name">${esc(note.title)}</span>${note.bookmarked ? '<span class="item-after">★</span>' : ''}</span>
+      <span class="item-title note-name">${esc(note.title)}</span>${note.bookmarked ? `<span class="item-after" aria-label="Bookmarked">${icon('bookmark_fill')}</span>` : ''}</span>
       <span class="item-text excerpt">${esc(short(note.body))}</span>
       <span class="row-meta">${timestamp(note.updated)} ${metadata(note.body).tags.map(tag => esc('#' + tag)).join(' ')}</span>
       </span></a></li>`).join('')}
@@ -219,10 +294,10 @@ function markStatus(text) {
   if (footer) footer.textContent = text;
 }
 
-function readBody(note) {
+function readBody(note, tags) {
   const body = note.body.startsWith(`# ${note.title}\n`) ? note.body.slice(note.title.length + 3) : note.body;
   const template = document.createElement('template');
-  template.innerHTML = md.render(body);
+  template.innerHTML = md.render(body, { tags: new Set(tags) });
   const available = [];
   let openFence = '';
   note.body.split('\n').forEach((line, index) => {
@@ -242,7 +317,11 @@ function readBody(note) {
     slot.textContent = slot.textContent.replace(/^\[[ xX]\]\s+/, '');
     const label = document.createElement('label');
     label.className = 'checkbox markdown-task';
-    label.innerHTML = `<input type="checkbox" data-task="${index}" aria-label="Mark task ${checked ? 'incomplete' : 'complete'}" ${checked ? 'checked' : ''}><i class="icon-checkbox"></i>`;
+    const task = slot.parentNode === item
+      ? [...item.childNodes].filter(node => !node.matches?.('ul, ol')).map(node => node.textContent).join('').trim()
+      : slot.parentNode.textContent.trim();
+    label.innerHTML = `<input type="checkbox" data-task="${index}" data-testid="markdown-task"
+      aria-label="${checked ? 'Done' : 'Not done'}: ${esc(task)}" ${checked ? 'checked' : ''}>`;
     slot.parentNode.insertBefore(label, slot);
   }
   for (const table of template.content.querySelectorAll('table')) {
@@ -271,7 +350,7 @@ function graph() {
     const x = width / 2 + 358 * distance * Math.cos(angle);
     const y = height / 2 + 252 * distance * Math.sin(angle);
     positions.set(note.id, { x, y });
-    return `<button class="button graph-node ${note.id === state.note ? 'open-node' : ''}" data-action="note" data-id="${note.id}"
+    return `<button class="button graph-node ${note.id === state.note ? 'open-node' : ''}" data-testid="graph-node" data-action="note" data-id="${note.id}"
       aria-label="Open ${esc(note.title)}" aria-current="${note.id === state.note}" title="${esc(note.title)}"
       style="--node-left:${x/width*100}%;--node-top:${y/height*100}%">
       <span class="graph-dot" aria-hidden="true"></span><span class="graph-label">${esc(note.title)}</span>
@@ -291,7 +370,7 @@ function graph() {
     }
   }
   return `<div class="paper"><h1>Graph</h1><p class="meta">${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${lines.length} ${lines.length === 1 ? 'link' : 'links'}</p>
-    <div class="card graph-network" aria-label="Notebook graph">
+    <div class="card graph-network" data-testid="graph" aria-label="Notebook graph">
       <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${graphPoints}
     </div></div>`;
 }
@@ -300,8 +379,9 @@ function renderDetail(preserve = false) {
   $el('.workspace').classList.toggle('show-note', state.showNote || state.filter === 'graph');
   const note = current();
   const starred = $el('.detail-action[data-action="bookmark"]');
-  starred.innerHTML = icon(note?.bookmarked ? 'bookmark_fill' : 'bookmark');
-  for (const control of document.querySelectorAll('.detail-action')) control.hidden = !note;
+  starred.setAttribute('image', note?.bookmarked ? 'bookmark_fill' : 'bookmark');
+  starred.setAttribute('aria-pressed', String(Boolean(note?.bookmarked)));
+  for (const control of document.querySelectorAll('.detail-action')) control.hidden = !note || state.filter === 'graph';
   if (preserve && region.querySelector('textarea')) {
     renderEditorNotice();
     return;
@@ -315,26 +395,27 @@ function renderDetail(preserve = false) {
   const isWrite = state.mode === 'Write' || !note;
   let body;
   if (isWrite) {
-    body = `<div class="item-input-wrap"><textarea id="draft" aria-label="Markdown text" placeholder="Start writing" spellcheck="true">${esc(state.draft)}</textarea></div>
-      <div class="editor-status meta" aria-live="polite">${state.savingError ? 'Couldn’t save' : ''}</div>`;
+    body = `<div class="item-input-wrap"><textarea id="draft" data-testid="draft" aria-label="Markdown text" placeholder="Start writing" spellcheck="true">${esc(state.draft)}</textarea></div>
+      <div class="editor-status meta" aria-live="polite">${state.savingError ? 'Couldn’t save' : marks.saved}</div>`;
   } else {
     const details = metadata(note.body);
-    const linked = state.notes.filter(candidate => candidate.id !== note.id
-      && metadata(candidate.body).links.some(title => fold(title) === fold(note.title)));
+    const linked = state.notes.filter(candidate => candidate.id !== note.id)
+      .map(candidate => ({ candidate, excerpt: backlinkExcerpt(candidate, note.title) }))
+      .filter(({ excerpt }) => excerpt);
     const buttons = notes => notes.map(title => `<li><a class="item-link item-content" href="#note" data-action="follow" data-title="${esc(title)}">
-      <div class="item-media">${icon('link')}</div><div class="item-inner"><div class="item-title">${esc(title)}</div></div></a></li>`).join('');
-    body = `<p class="meta">${timestamp(note.updated)}</p>
+      <div class="item-media">${icon('link')}</div><div class="item-inner"><div class="item-title">${esc(title)}</div></div>${icon('chevron.right')}</a></li>`).join('');
+    body = `<p class="meta">${timestamp(note.updated, true)}</p>
       ${details.tags.map(tag => `<a href="#tag" class="chip external" data-action="filter" data-value="${esc('#' + tag)}"><span class="chip-label">${esc('#' + tag)}</span></a>`).join('')}
-      <article class="block note-text">${note.body ? readBody(note) : '<h2>Nothing Written</h2><p>Switch to Write to begin.</p>'}</article>
+      <article class="block note-text">${note.body ? readBody(note, details.tags) : '<h2>Nothing Written</h2><p>Switch to Write to begin.</p>'}</article>
       ${details.links.length ? `<div class="linked-notes"><h2>Related note</h2><div class="list list-strong inset"><ul>${buttons(details.links)}</ul></div></div>` : ''}
       <div class="linked-notes"><h2>Linked from</h2><div class="list list-strong inset"><ul>${linked.length
-        ? linked.map(candidate => `<li><a class="item-link item-content" href="#note" data-action="note" data-id="${candidate.id}">
+        ? linked.map(({ candidate, excerpt }) => `<li><a class="item-link item-content" href="#note" data-action="note" data-id="${candidate.id}">
           <div class="item-media">${icon('arrow_turn_down_right')}</div><div class="item-inner"><div class="item-title">${esc(candidate.title)}
-            <div class="item-subtitle">${esc(short(candidate.body))}</div></div></div></a></li>`).join('')
+            <div class="item-subtitle">${esc(excerpt)}</div></div></div>${icon('chevron.right')}</a></li>`).join('')
         : '<li class="item-content">Link here from another note with [[Title]].</li>'}</ul></div></div>`;
   }
   region.innerHTML = `<div class="paper">
-    <div class="segmented segmented-strong" role="group" aria-label="Note mode">${['Read', 'Write'].map(mode => `<button class="button ${state.mode === mode ? 'button-active' : ''}" data-action="mode" data-value="${mode}" aria-pressed="${state.mode === mode}">${mode}</button>`).join('')}</div>
+    <div class="segmented" data-testid="note-mode" role="group" aria-label="Note mode">${['Read', 'Write'].map(mode => `<button class="button ${state.mode === mode ? 'button-active' : ''}" data-testid="mode-${mode.toLowerCase()}" data-action="mode" data-value="${mode}" aria-pressed="${state.mode === mode}">${mode}</button>`).join('')}</div>
     <h1>${esc(note?.title || 'Note deleted')}</h1><div id="editor-notice" role="status"></div>${body}</div>`;
   renderEditorNotice();
 }
@@ -354,7 +435,11 @@ async function saveDraft() {
   if (saveRequest) await saveRequest;
   const note = current();
   if (state.conflict || !note) return false;
-  if (note.body === state.draft) return true;
+  if (note.body === state.draft) {
+    state.savingError = false;
+    markStatus(marks.saved);
+    return true;
+  }
   const draft = state.draft;
   markStatus(marks.loading);
   saveRequest = api(`notes/${note.id}`, 'PATCH', { body: draft, revision: note.revision })
@@ -398,6 +483,8 @@ async function openNote(note, mode = 'Read') {
   }
   render();
   $el('#detail').scrollTop = 0;
+  showLibrary(false, false);
+  if (compact.matches) $el('#detail-title').focus();
 }
 async function makeNote(title, follow = false) {
   if (!await canLeave() || !state.notebook) return;
@@ -415,60 +502,139 @@ async function switchLibrary(id) {
   state.filter = state.search = '';
   searchInput.value = '';
   state.showNote = false;
-  app.panel.close('.panel-left');
+  showLibrary(false, false);
   await refresh();
 }
+const sheet = $el('#sheet');
+
+function openSheet(title, content = '') {
+  sheet.innerHTML = `<header><h2 id="sheet-title">${esc(title)}</h2></header>${content}`;
+  if (!sheet.open) sheet.showModal();
+}
+
+function actionMenu(title, entries) {
+  openSheet(title, `<div class="sheet-actions">
+    ${entries.map(({ label, danger }, index) => `<button type="button" class="sheet-option ${danger ? 'danger' : ''}" data-choice="${index}">${esc(label)}</button>`).join('')}
+    <button type="button" class="sheet-option" data-dismiss>Cancel</button>
+  </div>`);
+  sheet.querySelectorAll('[data-choice]').forEach((button, index) => {
+    button.onclick = () => entries[index].run();
+  });
+  sheet.querySelector('[data-dismiss]').onclick = () => sheet.close();
+  sheet.querySelector('button').focus();
+}
+
+function formSheet({ title, message, label, value = '', maxLength, submit, danger = false, run }) {
+  openSheet(title, `<form class="sheet-form">
+    <p>${esc(message)}</p>
+    ${label ? `<input aria-label="${esc(label)}" value="${esc(value)}" maxlength="${maxLength}" required data-testid="dialog-input">` : ''}
+    <p class="sheet-error" role="alert"></p>
+    <div class="sheet-controls">
+      <button type="button" class="button" data-dismiss>Cancel</button>
+      <button type="submit" class="button ${danger ? 'danger' : 'button-fill'}">${esc(submit)}</button>
+    </div>
+  </form>`);
+  const form = sheet.querySelector('form');
+  const input = form.querySelector('input');
+  const status = form.querySelector('.sheet-error');
+  const cancel = form.querySelector('[data-dismiss]');
+  const confirm = form.querySelector('[type="submit"]');
+  cancel.onclick = () => sheet.close();
+  (input || cancel).focus();
+  input?.select();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (confirm.disabled) return;
+    confirm.disabled = true;
+    cancel.disabled = true;
+    status.textContent = '';
+    try {
+      if (!await canLeave()) {
+        sheet.close();
+        return;
+      }
+      await run(input?.value);
+      if (form.isConnected) sheet.close();
+    } catch (failure) {
+      status.textContent = failure.message;
+    } finally {
+      confirm.disabled = false;
+      cancel.disabled = false;
+    }
+  };
+}
+
 function notebookMenu() {
-  app.actions.create({ buttons: [
-    state.notebooks.map(item => ({ text: (state.notebook === item.id ? '✓ ' : '') + esc(item.name), onClick: () => switchLibrary(item.id) })),
-    [{ text: 'New Notebook', onClick: () => app.dialog.prompt('Name the notebook', 'New Notebook', async name => {
-      try {
-        if (!await canLeave()) return;
+  const entries = state.notebooks.map(item => ({
+    label: (state.notebook === item.id ? '✓ ' : '') + item.name,
+    run: () => { sheet.close(); switchLibrary(item.id).catch(error); },
+  }));
+  entries.push({
+    label: 'New Notebook',
+    run: () => formSheet({
+      title: 'New Notebook', message: 'Name the notebook', label: 'Notebook name', maxLength: 60, submit: 'Create',
+      async run(name) {
         const made = await api('notebooks', 'POST', { name });
         await switchLibrary(made.id);
-      } catch (failure) { error(failure); }
-    }) }, ...(state.notebooks.length > 1 ? [{ text: 'Delete Notebook', color: 'red', onClick: () => app.dialog.confirm('Delete this notebook and all its notes?', async () => {
-      try {
-        if (!await canLeave()) return;
+      },
+    }),
+  });
+  if (state.notebooks.length > 1) entries.push({
+    label: 'Delete Notebook', danger: true,
+    run: () => formSheet({
+      title: 'Delete Notebook', message: 'Delete this notebook and all its notes?', submit: 'Delete', danger: true,
+      async run() {
         await api(`notebooks/${state.notebook}`, 'DELETE');
         await switchLibrary(0);
-      } catch (failure) { error(failure); }
-    }) }] : [])],
-    [{ text: 'Cancel', bold: true }],
-  ] }).open();
+      },
+    }),
+  });
+  actionMenu('Notebooks', entries);
 }
+
 function noteMenu() {
   const note = current();
   if (!note) return;
-  app.actions.create({ buttons: [[
-    { text: 'Rename', onClick: () => app.dialog.prompt('Enter a note title', 'Rename Note', async title => {
-      try {
-        if (!await canLeave()) return;
-        const updated = current();
-        const renamed = await api(`notes/${note.id}/title`, 'PATCH', { title, revision: updated.revision });
-        syncRow(renamed); state.draft = renamed.body;
-        await refresh();
-        render();
-      } catch (failure) { error(failure); }
-    }, undefined, note.title) },
-    { text: 'Delete', color: 'red', onClick: () => app.dialog.confirm('Delete this note?', async () => {
-      try {
-        if (!await canLeave()) return;
-        await api(`notes/${note.id}`, 'DELETE');
-        state.note = null; state.showNote = false; state.mode = 'Read';
-        await refresh();
-      } catch (failure) { error(failure); }
-    }) },
-  ], [{ text: 'Cancel', bold: true }]] }).open();
+  actionMenu('Note actions', [
+    {
+      label: 'Rename',
+      run: () => formSheet({
+        title: 'Rename Note', message: 'Enter a note title', label: 'Note title', value: note.title, maxLength: 120, submit: 'Rename',
+        async run(title) {
+          const renamed = await api(`notes/${note.id}/title`, 'PATCH', { title, revision: current().revision });
+          syncRow(renamed);
+          state.draft = renamed.body;
+          await refresh();
+          render();
+        },
+      }),
+    },
+    {
+      label: 'Delete', danger: true,
+      run: () => formSheet({
+        title: 'Delete Note', message: 'Delete this note?', submit: 'Delete', danger: true,
+        async run() {
+          await api(`notes/${note.id}`, 'DELETE');
+          state.note = null;
+          state.showNote = false;
+          state.mode = 'Read';
+          await refresh();
+          render();
+        },
+      }),
+    },
+  ]);
 }
+
 function gotoNote() {
   let candidates = [];
-  const popup = app.popup.create({ content: `<div class="popup"><div class="view"><div class="page"><div class="navbar">
-    <div class="navbar-inner"><div class="title">Go to Note</div><div class="right"><button class="link popup-close">Cancel</button></div></div></div>
-    <div class="page-content"><div class="list list-strong inset"><ul><li class="item-content item-input"><div class="item-inner">
-    <div class="item-input-wrap"><input aria-label="Find or make a note" placeholder="Find or make a note" maxlength="120"></div></div></li></ul></div>
-    <div class="list list-strong inset"><ul class="goto-results"></ul></div></div></div></div></div>` });
-  const input = popup.el.querySelector('input');
+  openSheet('Go to Note', `<div class="sheet-form">
+    <input aria-label="Find or make a note" placeholder="Find or make a note" maxlength="120" data-testid="goto-search">
+    <ul class="goto-results"></ul>
+    <button type="button" class="button" data-dismiss>Cancel</button>
+  </div>`);
+  sheet.querySelector('[data-dismiss]').onclick = () => sheet.close();
+  const input = sheet.querySelector('input');
   function results() {
     const query = fold(input.value);
     const score = note => {
@@ -488,7 +654,7 @@ function gotoNote() {
     candidates = [...state.notes].sort((a, b) => score(b) - score(a) || b.updated.localeCompare(a.updated))
       .filter(note => score(note)).slice(0, 8);
     const create = query && !state.notes.some(note => fold(note.title) === query);
-    const list = popup.el.querySelector('.goto-results');
+    const list = sheet.querySelector('.goto-results');
     list.innerHTML = candidates.map(note => `<li><button class="list-button" data-id="${note.id}">${esc(note.title)}</button></li>`).join('')
       + (create ? `<li><button class="list-button" data-id="0">Make “${esc(input.value.trim())}”</button></li>` : '')
       || '<li class="item-content">No notes yet</li>';
@@ -496,28 +662,24 @@ function gotoNote() {
       const button = event.target.closest('[data-id]');
       if (!button) return;
       const target = Number(button.dataset.id);
-      popup.close();
+      sheet.close();
       (target === 0 ? makeNote(input.value.trim()) : openNote(state.notes.find(note => note.id === target))).catch(error);
     };
   }
   input.oninput = results;
   input.onkeydown = event => {
-    if (event.key === 'Escape') popup.close();
-    if (event.key === 'Enter') popup.el.querySelector('.goto-results button')?.click();
+    if (event.key === 'Escape') sheet.close();
+    if (event.key === 'Enter') sheet.querySelector('.goto-results button')?.click();
   };
-  popup.on('closed', instance => instance.destroy());
-  popup.on('opened', () => input.focus());
   results();
-  popup.open();
+  input.focus();
 }
 
-document.addEventListener('click', async event => {
-  const control = event.target.closest('[data-action]');
-  if (!control) return;
-  if (control.tagName === 'A') event.preventDefault();
+async function activate(control) {
   try {
     const note = current();
     switch (control.dataset.action) {
+      case 'sidebar': showLibrary(!$el('.workspace').classList.contains('show-library')); break;
       case 'notebook-menu': notebookMenu(); break;
       case 'note-menu': noteMenu(); break;
       case 'reload': await refresh(); break;
@@ -531,15 +693,19 @@ document.addEventListener('click', async event => {
         state.filter = control.dataset.value;
         state.search = ''; searchInput.value = '';
         if (!filtered().some(item => item.id === state.note)) state.note = null;
-        if (state.filter !== 'graph' && !state.note) state.showNote = false;
-        app.panel.close('.panel-left'); render(); break;
+        if (state.filter !== 'graph') state.showNote = false;
+        showLibrary(false, false); render();
+        if (compact.matches && state.filter === 'graph') $el('#detail-title').focus();
+        else if (!wide.matches) $el('#list-title').focus();
+        break;
       case 'back':
-        if (await canLeave()) { state.showNote = false; if (state.filter === 'graph') state.filter = ''; render(); }
+        if (await canLeave()) { state.showNote = false; if (state.filter === 'graph') state.filter = ''; render(); $el('#list-title').focus(); }
         break;
       case 'mode':
         if (control.dataset.value !== state.mode && await canLeave()) {
-          state.mode = control.dataset.value; state.draft = note.body; render();
+          state.mode = control.dataset.value; state.draft = current().body; render();
           if (state.mode === 'Write') $el('#draft')?.focus();
+          else $el('[data-testid="mode-read"]')?.focus();
         }
         break;
       case 'bookmark':
@@ -561,11 +727,33 @@ document.addEventListener('click', async event => {
         state.conflict = null; state.savingError = false; state.draft = ''; state.note = null; state.showNote = false; render(); break;
     }
   } catch (failure) { error(failure); }
+}
+
+document.addEventListener('click', event => {
+  const control = event.target.closest('[data-action]');
+  if (!control) return;
+  if (control.tagName === 'A') event.preventDefault();
+  activate(control);
+});
+
+// Fleet exposes the host as the keyboard focus target. Its keyboard
+// activation emits a custom event instead of the click used by the DOM.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const control = event.target.closest('ui-button[data-action]');
+  if (!control || event.repeat) return;
+  event.preventDefault();
+  activate(control);
 });
 document.addEventListener('input', event => {
   if (event.target === searchInput) { state.search = searchInput.value; renderNotes(); }
   if (event.target.id === 'draft') {
     state.draft = event.target.value;
+    if (!state.conflict) {
+      state.error = '';
+      renderEditorNotice();
+      markStatus('Edited');
+    }
     clearTimeout(pendingSave);
     if (!state.conflict) pendingSave = setTimeout(saveDraft, 800);
   }
@@ -579,10 +767,15 @@ document.addEventListener('change', async event => {
   try {
     syncRow(await api(`notes/${note.id}`, 'PATCH', { body: lines.join('\n'), revision: note.revision }));
     render();
-  } catch (failure) { event.target.checked = !event.target.checked; error(failure); }
+  } catch (failure) {
+    event.target.checked = !event.target.checked;
+    error(failure);
+    $el(`[data-task="${index}"]`)?.focus();
+  }
 });
 document.addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); gotoNote(); }
+  if (!sheet.open && event.key === 'Escape' && $el('.workspace').classList.contains('show-library')) showLibrary(false);
+  if (!sheet.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); gotoNote(); }
 });
 window.addEventListener('beforeunload', event => {
   if (state.conflict || (current() && state.mode === 'Write' && state.draft !== current().body)) event.preventDefault();

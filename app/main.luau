@@ -1,6 +1,6 @@
 local http = require("neocloud:http")
 local sql = require("neocloud:sql")
-local json = require("lib:json")
+local json = require("@neoc/json")
 local text = require("text")
 
 local SCHEMA = [[

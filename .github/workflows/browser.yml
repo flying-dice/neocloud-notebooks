@@ -1,0 +1,47 @@
+name: Notebooks browser acceptance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            browser: chromium
+            install-flags: --with-deps
+          - os: macos-15-intel
+            browser: webkit
+            install-flags: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build pinned browser assets
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          mkdir -p "$RUNNER_TEMP/notebooks-release"
+          archive="$(python3 scripts/package_release.py v0.0.0-ci "$RUNNER_TEMP")"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/notebooks-release"
+      - name: Install Playwright and browser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/notebooks-browser"
+          "$RUNNER_TEMP/notebooks-browser/bin/python" -m pip install -r tests/browser/requirements.txt
+          "$RUNNER_TEMP/notebooks-browser/bin/python" -m playwright install ${{ matrix.install-flags }} "${{ matrix.browser }}"
+      - name: Exercise Notebooks in a touch-enabled browser
+        run: |
+          "$RUNNER_TEMP/notebooks-browser/bin/python" tests/browser/check_notebooks.py --browser "${{ matrix.browser }}" \
+            --public-dir "$RUNNER_TEMP/notebooks-release/public"

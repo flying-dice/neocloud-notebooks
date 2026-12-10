@@ -12,6 +12,15 @@ APP_NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?")
 NUMBER = r"(?:0|[1-9][0-9]*)"
 PRERELEASE = r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 VERSION_TAG = re.compile(rf"v{NUMBER}\.{NUMBER}\.{NUMBER}{PRERELEASE}")
+NOTEBOOKS_BROWSER_FILES = frozenset({
+    "public/index.html",
+    "public/style.css",
+    "public/app.js",
+    "public/uikit.js",
+    "public/uikit-notices.txt",
+    "public/vendor/markdown-it.min.js",
+    "public/vendor/markdown-it-LICENSE.txt",
+})
 
 
 def bundle_files(source: Path):
@@ -39,6 +48,10 @@ def package(source: Path, tag: str, output: Path) -> Path:
         raise ValueError("neocloud.json needs an app name with lowercase letters, digits and inner hyphens")
 
     files = dict(bundle_files(source))
+    if app == "notebooks":
+        missing = NOTEBOOKS_BROWSER_FILES - files.keys()
+        if missing:
+            raise ValueError(f"missing Notebooks browser assets: {', '.join(sorted(missing))}")
     entry = manifest.get("entry", "main.luau")
     if not isinstance(entry, str) or entry not in files or Path(entry).suffix not in {".lua", ".luau"}:
         raise ValueError("neocloud.json needs an entry pointing to a Luau file inside the app")

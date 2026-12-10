@@ -1,4 +1,4 @@
-local unicode = require("lib:unicode")
+local unicode = require("@neoc/unicode")
 local backtick = string.char(96)
 
 local text = { fold = unicode.fold }

@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "python3 scripts/build_web.py"
+    "build": "tsc --project node_modules/uikit-lit/tsconfig.json && node scripts/build-uikit.mjs"
   },
   "dependencies": {
-    "framework7": "9.4.0",
-    "framework7-icons": "5.0.5",
     "markdown-it": "15.0.3"
+  },
+  "devDependencies": {
+    "@phosphor-icons/core": "2.1.1",
+    "typescript": "7.0.2",
+    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/fb475453755186d3ae917ace2cc5d27433f2efb0",
+    "vite": "8.4.0"
   }
 }
