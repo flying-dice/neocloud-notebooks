@@ -25,7 +25,7 @@ jobs:
           npm ci --ignore-scripts
           npm run build
           node --check app/public/app.js
-          git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt
+          git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt app/public/vendor
       - name: Check the requirements vault
         run: python3 scripts/check_requirements.py requirements
       - name: Test the release packager
