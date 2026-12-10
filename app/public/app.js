@@ -64,7 +64,7 @@ md.core.ruler.after('text_join', 'notebook_tags', state => {
       if (token.type === 'link_close') inLink = false;
       if (inLink || token.type !== 'text') return [token];
 
-      const matches = tagsIn(token.content);
+      const matches = tagsIn(token.content).filter(match => state.env.tags.has(fold(match[1])));
       if (!matches.length) return [token];
       const parts = [];
       let offset = 0;
@@ -294,10 +294,10 @@ function markStatus(text) {
   if (footer) footer.textContent = text;
 }
 
-function readBody(note) {
+function readBody(note, tags) {
   const body = note.body.startsWith(`# ${note.title}\n`) ? note.body.slice(note.title.length + 3) : note.body;
   const template = document.createElement('template');
-  template.innerHTML = md.render(body);
+  template.innerHTML = md.render(body, { tags: new Set(tags) });
   const available = [];
   let openFence = '';
   note.body.split('\n').forEach((line, index) => {
@@ -406,7 +406,7 @@ function renderDetail(preserve = false) {
       <div class="item-media">${icon('link')}</div><div class="item-inner"><div class="item-title">${esc(title)}</div></div>${icon('chevron.right')}</a></li>`).join('');
     body = `<p class="meta">${timestamp(note.updated, true)}</p>
       ${details.tags.map(tag => `<a href="#tag" class="chip external" data-action="filter" data-value="${esc('#' + tag)}"><span class="chip-label">${esc('#' + tag)}</span></a>`).join('')}
-      <article class="block note-text">${note.body ? readBody(note) : '<h2>Nothing Written</h2><p>Switch to Write to begin.</p>'}</article>
+      <article class="block note-text">${note.body ? readBody(note, details.tags) : '<h2>Nothing Written</h2><p>Switch to Write to begin.</p>'}</article>
       ${details.links.length ? `<div class="linked-notes"><h2>Related note</h2><div class="list list-strong inset"><ul>${buttons(details.links)}</ul></div></div>` : ''}
       <div class="linked-notes"><h2>Linked from</h2><div class="list list-strong inset"><ul>${linked.length
         ? linked.map(({ candidate, excerpt }) => `<li><a class="item-link item-content" href="#note" data-action="note" data-id="${candidate.id}">
