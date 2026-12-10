@@ -15,6 +15,10 @@ let pendingSave;
 let saveRequest;
 let ready = false;
 const fold = string => String(string).trim().toLocaleLowerCase();
+function tagsIn(text) {
+  return [...text.matchAll(/(?<![\p{L}\p{N}#/])#([\p{L}\p{N}_/-]+)/gu)]
+    .filter(match => !/^\d+$/.test(match[1]));
+}
 const esc = string => String(string ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[c]);
@@ -51,6 +55,41 @@ md.renderer.rules.link_open = (tokens, index, options, environment, renderer) =>
   return nativeLink(tokens, index, options, environment, renderer);
 };
 
+md.core.ruler.after('text_join', 'notebook_tags', state => {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline') continue;
+    let inLink = false;
+    block.children = block.children.flatMap(token => {
+      if (token.type === 'link_open') inLink = true;
+      if (token.type === 'link_close') inLink = false;
+      if (inLink || token.type !== 'text') return [token];
+
+      const matches = tagsIn(token.content);
+      if (!matches.length) return [token];
+      const parts = [];
+      let offset = 0;
+      const append = (type, content) => {
+        if (!content) return;
+        const part = new state.Token(type, '', 0);
+        part.content = content;
+        part.level = token.level;
+        parts.push(part);
+      };
+      for (const match of matches) {
+        append('text', token.content.slice(offset, match.index));
+        append('notebook_tag', match[0]);
+        offset = match.index + match[0].length;
+      }
+      append('text', token.content.slice(offset));
+      return parts;
+    });
+  }
+});
+md.renderer.rules.notebook_tag = (tokens, index) => {
+  const tag = tokens[index].content;
+  return `<a href="#tag" data-action="filter" data-value="${esc(fold(tag))}" data-testid="inline-tag">${esc(tag)}</a>`;
+};
+
 function proseLines(body) {
   const lines = [];
   let fence = '';
@@ -70,8 +109,7 @@ function metadata(body) {
   const source = proseLines(body).map(line => line.replace(/(`+)(.*?)\1/g, '')).join('\n').replace(/https?:\/\/\S+/gi, '');
   const links = Array.from(source.matchAll(/\[\[([^#|\]]+)(?:[#|][^\]]*)?\]\]/g), match => match[1].trim());
   const withoutLinks = source.replace(/\[\[[^\]]*\]\]/g, '');
-  const tags = Array.from(withoutLinks.matchAll(/(?:^|[^\p{L}\p{N}#/])#([\p{L}\p{N}_/-]+)/gu), match => fold(match[1]))
-    .filter(tag => !/^\d+$/.test(tag));
+  const tags = tagsIn(withoutLinks).map(match => fold(match[1]));
   return { links: [...new Set(links)], tags: [...new Set(tags)].sort() };
 }
 function backlinkExcerpt(candidate, target) {
