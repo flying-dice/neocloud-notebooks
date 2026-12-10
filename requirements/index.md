@@ -98,3 +98,13 @@ Grounded in a brief of what the current app does (people write and read notes, l
 - Are the limits in the Non-functional requirements right for real notes?
 
 [Approved NeoCloud migration screens](approval/index.md)
+
+## Fleet UIKit migration
+
+- At 900 CSS pixels and wider, Library, Notes and Note appear side by side. From 700 to 899 pixels, Library opens from the Notes bar. Below 700 pixels the panes form a stack with back controls.
+- In light and dark the window uses Fleet UIKit controls and the approved teal-accented layout. Read and Write retain the same Markdown, navigation and save workflows.
+- A packaged Notebooks window loads its browser assets from its own origin at both forms of the app URL, including a mount without a trailing slash. The human and agent API routes keep their existing contracts.
+
+The approved iPad and iPhone reading views set the layout and spacing. The browser uses its own system chrome. Library and note actions use keyboard-accessible dialogs. The responsive checks use CSS pixels.
+
+See [approved designs](approval/index.md) and [window design](designs/002-notebooks-window.md).
