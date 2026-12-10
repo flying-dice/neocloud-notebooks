@@ -153,6 +153,28 @@ class BrowserChecks(unittest.TestCase):
         expect(self.heading("New idea")).to_be_visible()
         expect(self.draft).to_have_value("")
 
+    def test_inline_tag_filters_notes_without_changing_code_or_links(self):
+        self.workspace.notes[1]["body"] = (
+            "Plan the event with #Launch. See [[Milestones|the #timeline]] "
+            "and [the #guide](https://example.com/docs#fragment).\n\n"
+            "`literal #inline`\n\n```text\nliteral #fenced\n```"
+        )
+        self.workspace.notes[2]["body"] = "Set the date for #launch."
+        self.open(360, 420)
+        self.row("Launch plan").tap()
+        prose = self.detail.locator("article")
+        expect(prose.locator("p code")).to_have_text("literal #inline")
+        expect(prose.locator("pre code")).to_have_text("literal #fenced")
+        expect(self.control("the #timeline", prose)).to_be_visible()
+        expect(self.control("the #guide", prose)).to_have_attribute(
+            "href", "https://example.com/docs#fragment")
+        expect(prose.get_by_role("link")).to_have_count(3)
+        self.control("#Launch", prose).tap()
+        expect(self.notes.get_by_role("heading", name="#launch", exact=True)).to_be_visible()
+        expect(self.row("Launch plan")).to_be_visible()
+        expect(self.row("Milestones")).to_be_visible()
+        expect(self.row(LONG_TITLE)).to_have_count(0)
+
     def test_write_autosaves_and_survives_reload(self):
         self.open(360, 420)
         self.page.get_by_test_id("new-note").tap()
