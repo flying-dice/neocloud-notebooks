@@ -38,8 +38,6 @@ const icons = {
   'sidebar.left': 'regular/sidebar',
   'square.and.pencil': 'regular/note-pencil',
 };
-UIImage.registerSymbols(Object.fromEntries(Object.entries(icons).map(([name, file]) => {
-  const source = files['../node_modules/@phosphor-icons/core/assets/' + file + '.svg'];
-  const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
-  return [name, { viewBox: svg.getAttribute('viewBox'), svg: '<g fill="currentColor">' + svg.innerHTML + '</g>' }];
-})));
+UIImage.registerBundledSvgSymbols(Object.fromEntries(
+  Object.entries(icons).map(([name, file]) => [name, files['../node_modules/@phosphor-icons/core/assets/' + file + '.svg']]),
+));
