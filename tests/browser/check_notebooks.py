@@ -69,6 +69,38 @@ class BrowserChecks(unittest.TestCase):
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),
                              self.page.viewport_size["width"])
 
+    def test_library_focus_survives_expanding_a_populated_workspace(self):
+        opener = self.page.get_by_test_id("sidebar-toggle")
+        back = self.page.get_by_test_id("library-back")
+        title = self.page.get_by_test_id("notes-list-title")
+        for open_library in (False, True):
+            with self.subTest(open_library=open_library):
+                self.open(834, 1194)
+                if open_library:
+                    opener.press("Enter")
+                else:
+                    opener.press("Tab")
+                    opener.focus()
+                control = back if open_library else opener
+                expect(control).to_be_focused()
+                self.page.set_viewport_size(dict(width=1032, height=1376))
+                expect(control).to_be_hidden()
+                expect(title).to_be_focused()
+                self.page.keyboard.press("Tab")
+                expect(self.page.get_by_test_id("new-note")).to_be_focused()
+
+    def test_selected_note_keeps_focus_when_compact_back_disappears(self):
+        for width in (834, 1032):
+            with self.subTest(width=width):
+                self.open(402, 874)
+                self.row("Launch plan").press("Enter")
+                back = self.page.get_by_test_id("note-back")
+                back.focus()
+                expect(back).to_be_focused()
+                self.page.set_viewport_size(dict(width=width, height=1194))
+                expect(back).to_be_hidden()
+                expect(self.heading("Launch plan")).to_be_focused()
+
     def test_adaptive_shell_under_the_slashless_mount(self):
         for width, height in ((1000, 660), (1032, 1376), (900, 900), (834, 1194), (744, 1133),
                               (852, 393), (700, 900), (699, 850), (393, 852), (360, 420)):

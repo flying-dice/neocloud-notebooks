@@ -1,5 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import { tick } from 'svelte';
+import { observeWorkspaceBreakpointFocus } from 'uikit-lit/foundation';
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 const findElement = selector => document.querySelector(selector);
@@ -679,17 +680,20 @@ export function start() {
   sheet = findElement('#sheet');
   const subscriptions = new AbortController();
   const { signal } = subscriptions;
-  const adaptLayout = async () => {
-    const focused = document.activeElement;
-    state.compact = compact.matches;
-    await showLibrary(false, false);
-    if (focused instanceof HTMLElement && !focused.getClientRects().length) {
-      findElement(state.compact && (state.showNote || state.filter === 'graph')
-        ? '#detail-title, #detail h1' : '#list-title')?.focus();
-    }
-  };
-  compact.addEventListener('change', adaptLayout, { signal });
-  wide.addEventListener('change', adaptLayout, { signal });
+  const stopBreakpointFocus = observeWorkspaceBreakpointFocus(findElement('.ui-workspace'), {
+    breakpoints: [compact, wide],
+    onChange() {
+      state.compact = compact.matches;
+      state.libraryOpen = false;
+    },
+    fallback(previousFocus) {
+      const showingDetail = state.showNote || state.filter === 'graph';
+      if (showingDetail && (state.compact || previousFocus.matches('.ui-workspace-detail-back'))) {
+        return findElement('#detail-title, #detail h1');
+      }
+      return findElement('#list-title');
+    },
+  });
   document.addEventListener('click', event => {
     const control = event.target.closest('[data-action]');
     if (!control || control.matches('ui-button')) return;
@@ -727,7 +731,13 @@ export function start() {
   window.addEventListener('online', () => refresh(), { signal });
   const poll = setInterval(() => { if (!document.hidden) refresh({ quiet: true }); }, 4500);
   refresh();
-  return () => { subscriptions.abort(); clearInterval(poll); clearTimeout(pendingSave); clearTimeout(toastTimer); };
+  return () => {
+    stopBreakpointFocus();
+    subscriptions.abort();
+    clearInterval(poll);
+    clearTimeout(pendingSave);
+    clearTimeout(toastTimer);
+  };
 }
 
 export { current, notebook, metadata, short, timestamp, filtered, graph, readBody, backlinkExcerpt };

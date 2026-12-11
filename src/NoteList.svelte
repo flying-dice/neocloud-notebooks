@@ -16,7 +16,7 @@
     <ui-button slot="leading" class="ui-workspace-toggle ui-workspace-compact-toggle" configuration="plain" image="chevron.left"
       title="Notebooks" content-insets="0,8,0,8" data-action="sidebar" aria-label="Library" aria-controls="library"
       aria-expanded={state.libraryOpen} data-testid="sidebar-toggle-compact"></ui-button>
-    <h2 slot="title-view" id="list-title" tabindex="-1">{title}</h2>
+    <h2 slot="title-view" id="list-title" tabindex="-1" data-testid="notes-list-title">{title}</h2>
     {#if state.ready}
       <ui-button slot="trailing" configuration="plain" image="square.and.pencil"
         data-action="compose" aria-label="New Note" data-testid="new-note"></ui-button>
