@@ -10,7 +10,13 @@ npm run build
 neocloud dev app
 ```
 
-The browser uses Fleet UIKit and Markdown-it with HTML disabled. The release includes the UI, icons, fonts and Markdown renderer for same-origin use without a CDN. Notebooks stores its contents in its own NeoCloud Postgres schema. Its four agent routes are listed in the [agent requirements](requirements/designs/001-agent-notes.md).
+The browser app is in [src/](src/) and builds with Svelte and Vite. Vite bundles the pinned Fleet UI Kit npm dependency and Markdown-it with HTML disabled. Builds generate `app/public` for NeoCloud, including the fonts and icons needed to run without a CDN.
+
+Fleet UI Kit supplies the controls, empty states, list rows, dialogs and responsive workspace. [The app stylesheet](src/style.css) sets Notebooks-specific layout and theme values and styles the Markdown reader, editor and graph.
+
+Run `npm run preview:design` for an interactive design preview with an in-memory sample workspace. It uses the same Svelte views and UI Kit bundle as NeoCloud. For Vite hot reload with an existing NeoCloud node, set `NOTEBOOKS_API_ORIGIN` to the node origin and run `npm run dev`.
+
+Notebooks stores its contents in its own NeoCloud Postgres schema. Its four agent routes are listed in the [agent requirements](requirements/designs/001-agent-notes.md).
 
 Run the integration tests against a disposable app. The test creates and deletes a notebook.
 

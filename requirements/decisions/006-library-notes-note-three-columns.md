@@ -5,7 +5,7 @@ decided_on: 2026-11-30
 
 # Library, notes and note: three columns that collapse to a stack
 
-The first column is the Library (the notebook, All Notes, Bookmarked, Graph and the tags), the second is the list of notes, the third is the note. Below 900 points the Library hides behind a button; below 700 the columns become a stack with back buttons. The window opens wide.
+The first column is the Library (the notebook, All Notes, Bookmarked, Graph and the tags), the second is the list of notes, the third is the note. Below 900 points the Library hides behind a button; below 700 the columns become a stack with back buttons. A new compact visit starts at the Library. A direct link to a note opens the reader. Rotating the browser preserves the selected note and closes an open Library overlay.
 
 ## Rationale
 

@@ -47,6 +47,9 @@ class BrowserChecks(unittest.TestCase):
         self.page.emulate_media(color_scheme=theme)
         self.page.goto(self.url if slashless else self.url + "/")
         if ready:
+            if width < 700:
+                expect(self.library).to_be_visible()
+                self.control("All Notes", self.library).tap()
             expect(self.row("Launch plan")).to_be_visible()
 
     def control(self, name, scope=None):
@@ -67,20 +70,33 @@ class BrowserChecks(unittest.TestCase):
                              self.page.viewport_size["width"])
 
     def test_adaptive_shell_under_the_slashless_mount(self):
-        for width, height in ((900, 900), (700, 900), (360, 420)):
+        for width, height in ((1000, 660), (1032, 1376), (900, 900), (834, 1194), (744, 1133),
+                              (852, 393), (700, 900), (699, 850), (393, 852), (360, 420)):
             backgrounds = {}
             for theme in ("light", "dark"):
                 with self.subTest(width=width, theme=theme):
                     self.open(width, height, theme, slashless=True)
-                    for tag in ("ui-window", "ui-button"):
+                    for tag in ("ui-window", "ui-navigation-bar", "ui-button", "ui-search-text-field"):
                         expect(self.page.locator(tag).first).to_be_attached()
                         self.assertTrue(self.page.evaluate("tag => !!customElements.get(tag)", tag))
+                    search = self.search.bounding_box()
+                    summary = self.notes.locator(".list-summary").bounding_box()
+                    field = self.notes.locator("ui-search-text-field").bounding_box()
+                    self.assertLessEqual(search["y"] + search["height"], field["y"] + field["height"] + 1)
+                    self.assertLess(field["y"] + field["height"], summary["y"])
+                    bar = self.notes.locator("ui-navigation-bar").bounding_box()
+                    title = self.notes.get_by_role("heading", name="All Notes", exact=True).bounding_box()
+                    menu = self.page.get_by_test_id("list-actions").bounding_box()
+                    self.assertLessEqual(title["x"] + title["width"], menu["x"] + 1)
+                    self.assertAlmostEqual(title["y"] + title["height"] / 2, bar["y"] + bar["height"] / 2, delta=2)
                     row = self.row("Launch plan")
                     row.tap()
                     expect(self.heading("Launch plan")).to_be_visible()
+                    mode = self.detail.get_by_test_id("note-mode").bounding_box()
+                    self.assertLess(mode["y"], self.heading("Launch plan").bounding_box()["y"])
                     backgrounds[theme] = self.page.locator("ui-window").evaluate(
                         "window => getComputedStyle(window).backgroundColor")
-                    sidebar = self.page.get_by_test_id("sidebar-toggle")
+                    sidebar = self.page.get_by_test_id("sidebar-toggle" if width >= 700 else "sidebar-toggle-compact")
                     if width >= 900:
                         expect(self.library).to_be_visible()
                         self.assertLess(self.library.bounding_box()["x"], self.notes.bounding_box()["x"])
@@ -91,6 +107,10 @@ class BrowserChecks(unittest.TestCase):
                             expect(sidebar).to_be_visible()
                             sidebar.tap()
                             expect(self.library).to_be_visible()
+                            self.assertAlmostEqual(self.library.bounding_box()["width"], 280, delta=1)
+                            expect(self.notes).to_have_attribute("inert", "")
+                            self.page.keyboard.press("Escape")
+                            expect(sidebar).to_be_focused()
                     else:
                         expect(row).to_have_count(0)
                         self.page.get_by_test_id("note-back").tap()
@@ -101,11 +121,74 @@ class BrowserChecks(unittest.TestCase):
             if len(backgrounds) == 2:
                 self.assertNotEqual(backgrounds["light"], backgrounds["dark"])
 
+    def test_back_button_content_aligns_with_the_toolbar(self):
+        for width in (360, 414, 620, 834):
+            with self.subTest(width=width):
+                self.open(width, 660, "dark")
+                if width < 700:
+                    self.assert_centered_back_button("sidebar-toggle-compact", "list-actions")
+                    self.row("Launch plan").tap()
+                    self.assert_centered_back_button("note-back", "note-actions")
+                else:
+                    self.page.get_by_test_id("sidebar-toggle").tap()
+                    self.assert_centered_back_button("library-back")
+
+    def assert_centered_back_button(self, back, action=None):
+        button = self.page.get_by_test_id(back)
+        bar = button.locator("..").bounding_box()
+        self.assertGreaterEqual(button.bounding_box()["height"], 44)
+        for content in (button.locator('[part="content"]'), button.locator('[part="content"] ui-image-view')):
+            bounds = content.bounding_box()
+            self.assertAlmostEqual(bounds["y"] + bounds["height"] / 2, bar["y"] + bar["height"] / 2, delta=1)
+        if action:
+            bounds = self.page.get_by_test_id(action).locator('[part="content"]').bounding_box()
+            self.assertAlmostEqual(bounds["y"] + bounds["height"] / 2, bar["y"] + bar["height"] / 2, delta=1)
+
+    def test_compact_root_graph_and_resize_preserve_navigation(self):
+        self.open(393, 852, ready=False)
+        expect(self.library).to_be_visible()
+        expect(self.notes).to_be_hidden()
+        expect(self.detail).to_be_hidden()
+        expect(self.page.get_by_test_id("library-back")).to_be_hidden()
+        self.control("Graph", self.library).tap()
+        expect(self.detail.get_by_role("heading", name="Graph", level=2)).to_be_visible()
+        self.page.get_by_role("button", name="Notebooks", exact=True).press("Enter")
+        expect(self.library.get_by_role("heading", name="Notebooks")).to_be_focused()
+        self.control("All Notes", self.library).tap()
+        self.row("Launch plan").tap()
+        expect(self.heading("Launch plan")).to_be_visible()
+        self.page.set_viewport_size({"width": 852, "height": 393})
+        expect(self.notes).to_be_visible()
+        expect(self.row("Launch plan")).to_have_attribute("aria-current", "true")
+        expect(self.heading("Launch plan")).to_be_visible()
+        self.page.set_viewport_size({"width": 393, "height": 852})
+        expect(self.notes).to_be_hidden()
+        expect(self.heading("Launch plan")).to_be_visible()
+        self.page.get_by_test_id("note-back").tap()
+        expect(self.row("Launch plan")).to_have_attribute("aria-current", "false")
+
+    def test_compact_note_link_opens_reader_and_forms_fit(self):
+        self.page.set_viewport_size({"width": 393, "height": 852})
+        self.page.goto(self.url + "/?note=1")
+        expect(self.heading("Launch plan")).to_be_visible()
+        expect(self.library).to_be_hidden()
+        self.page.get_by_test_id("note-actions").tap()
+        self.page.get_by_role("button", name="Rename", exact=True).tap()
+        sheet = self.page.get_by_test_id("dialog")
+        expect(sheet).to_be_visible()
+        bounds = sheet.bounding_box()
+        self.assertAlmostEqual(bounds["y"], 24, delta=1)
+        self.assertGreaterEqual(bounds["x"], 16)
+        self.assertLessEqual(bounds["x"] + bounds["width"], 393 - 16)
+        self.page.keyboard.press("Escape")
+        expect(sheet).to_be_hidden()
+        expect(self.heading("Launch plan")).to_be_visible()
+
     def test_compact_keyboard_and_go_to_note(self):
         self.open(360, 420)
         self.row("Launch plan").press("Enter")
         expect(self.heading("Launch plan")).to_be_visible()
-        expect(self.detail.get_by_role("heading", name="Notebooks", exact=True)).to_be_focused()
+        expect(self.heading("Launch plan")).to_be_focused()
         self.page.get_by_test_id("note-back").press("Enter")
         expect(self.notes.get_by_role("heading", name="All Notes", exact=True)).to_be_focused()
         expect(self.row("Launch plan")).to_be_visible()
@@ -119,6 +202,10 @@ class BrowserChecks(unittest.TestCase):
         expect(self.row("Milestones")).to_be_visible()
         self.page.get_by_test_id("new-note").press("Space")
         expect(self.heading("Untitled")).to_be_visible()
+        self.detail.get_by_role("tab", name="Read").press("Enter")
+        expect(self.draft).to_have_count(0)
+        self.detail.get_by_role("tab", name="Write").press("Space")
+        expect(self.draft).to_be_focused()
 
     def test_markdown_links_backlinks_tags_search_and_graph(self):
         self.open()
@@ -153,6 +240,21 @@ class BrowserChecks(unittest.TestCase):
         expect(self.heading("New idea")).to_be_visible()
         expect(self.draft).to_have_value("")
 
+    def test_search_empty_matches_prototype_placement(self):
+        self.open(1000, 660)
+        self.search.fill("zzz")
+        self.notes.get_by_role("heading", name="Search", exact=True).wait_for()
+        expect(self.notes.get_by_text("No note in “Field Notes” has “zzz” in it.")).to_be_visible()
+        expect(self.detail.get_by_role("heading", name="No Note Open")).to_be_visible()
+        for pane in (self.notes, self.detail):
+            region = pane.locator(".ui-workspace-scroll").bounding_box()
+            state = pane.locator("ui-content-unavailable-view").bounding_box()
+            self.assertAlmostEqual(state["y"] + state["height"] / 2, region["y"] + region["height"] / 2, delta=5)
+            expect(pane.locator("ui-content-unavailable-view ui-image-view")).to_be_visible()
+        self.search.fill("")
+        expect(self.notes.get_by_role("heading", name="All Notes", exact=True)).to_be_visible()
+        expect(self.row("Launch plan")).to_be_visible()
+
     def test_inline_tag_filters_notes_without_changing_code_or_links(self):
         self.workspace.notes[1]["body"] = (
             "Plan the event with #Launch. See [[Milestones|the #timeline]] "
@@ -177,19 +279,20 @@ class BrowserChecks(unittest.TestCase):
 
     def test_write_autosaves_and_survives_reload(self):
         self.open(360, 420)
-        self.page.get_by_test_id("new-note").tap()
+        self.page.get_by_test_id("new-note").click()
         expect(self.heading("Untitled")).to_be_visible()
         with self.page.expect_response(lambda r: r.request.method == "PATCH" and r.ok
                                       and r.request.post_data_json["body"] == "**Keep this** #work"):
             self.draft.fill("**Keep this** #work")
         self.page.reload()
+        self.control("All Notes", self.library).tap()
         self.row("Untitled").tap()
         expect(self.detail.get_by_text("Keep this", exact=True)).to_be_visible()
 
     def test_failed_save_keeps_draft_and_blocks_navigation(self):
         self.open()
         self.row("Launch plan").tap()
-        self.control("Write", self.detail).tap()
+        self.detail.get_by_role("tab", name="Write").tap()
         self.workspace.refuse_saves = True
         self.draft.fill("Draft kept while unavailable")
         expect(self.detail.get_by_text("Couldn’t save", exact=True)).to_be_visible()
@@ -238,7 +341,7 @@ class BrowserChecks(unittest.TestCase):
     def test_external_edit_can_be_resolved_without_losing_my_draft(self):
         self.open()
         self.row("Launch plan").tap()
-        self.control("Write", self.detail).tap()
+        self.detail.get_by_role("tab", name="Write").tap()
         self.workspace.notes[1].update(body="Edited by an agent", revision=2)
         self.draft.fill("My local text")
         expect(self.control("Keep Mine", self.detail)).to_be_visible()
@@ -310,7 +413,7 @@ class BrowserChecks(unittest.TestCase):
         code = self.detail.locator("pre")
         expect(code).to_be_visible()
         self.assertTrue(code.evaluate("el => el.scrollWidth > el.clientWidth"))
-        self.control("Write", self.detail).tap()
+        self.detail.get_by_role("tab", name="Write").tap()
         expect(self.draft).to_have_value(LONG_NOTE)
         self.assert_no_overflow()
         self.assertTrue(self.draft.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
@@ -324,6 +427,9 @@ class BrowserChecks(unittest.TestCase):
         expect(retry).to_have_count(1)
         self.workspace.refuse_load = False
         retry.tap()
+        expect(self.library.get_by_test_id("notebook-actions")).to_be_visible()
+        expect(self.library).to_be_visible()
+        self.control("All Notes", self.library).tap()
         expect(self.row("Launch plan")).to_be_visible()
         expect(retry).to_have_count(0)
 

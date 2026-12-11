@@ -2,25 +2,49 @@
 """Package the runtime files of an app into a NeoCloud release asset."""
 
 import argparse
+from html.parser import HTMLParser
 import io
 import json
 from pathlib import Path
 import re
 import tarfile
+from urllib.parse import urlsplit
 
 APP_NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?")
 NUMBER = r"(?:0|[1-9][0-9]*)"
 PRERELEASE = r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 VERSION_TAG = re.compile(rf"v{NUMBER}\.{NUMBER}\.{NUMBER}{PRERELEASE}")
-NOTEBOOKS_BROWSER_FILES = frozenset({
-    "public/index.html",
-    "public/style.css",
-    "public/app.js",
-    "public/uikit.js",
-    "public/uikit-notices.txt",
-    "public/vendor/markdown-it.min.js",
-    "public/vendor/markdown-it-LICENSE.txt",
-})
+class BrowserEntry(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.modules = []
+        self.styles = []
+
+    def handle_starttag(self, tag, attributes):
+        attrs = dict(attributes)
+        if tag == "script" and attrs.get("type") == "module" and attrs.get("src"):
+            self.modules.append(attrs["src"])
+        if tag == "link" and attrs.get("rel") == "stylesheet" and attrs.get("href"):
+            self.styles.append(attrs["href"])
+
+
+def check_notebooks_browser_files(files):
+    required = {"public/index.html", "public/notices.txt"}
+    missing = required - files.keys()
+    if missing:
+        raise ValueError(f"missing Notebooks browser assets: {', '.join(sorted(missing))}")
+
+    parser = BrowserEntry()
+    parser.feed(files["public/index.html"].read_text(encoding="utf-8"))
+    if not parser.modules or not parser.styles:
+        raise ValueError("the Notebooks browser entry needs a built Vite module and stylesheet")
+    for reference in parser.modules + parser.styles:
+        url = urlsplit(reference)
+        path = url.path.removeprefix("./")
+        if url.scheme or url.netloc or not path.startswith("assets/") or ".." in Path(path).parts:
+            raise ValueError(f"use a mount-relative Notebooks asset: {reference}")
+        if f"public/{path}" not in files:
+            raise ValueError(f"missing Notebooks browser assets: public/{path}")
 
 
 def bundle_files(source: Path):
@@ -49,9 +73,7 @@ def package(source: Path, tag: str, output: Path) -> Path:
 
     files = dict(bundle_files(source))
     if app == "notebooks":
-        missing = NOTEBOOKS_BROWSER_FILES - files.keys()
-        if missing:
-            raise ValueError(f"missing Notebooks browser assets: {', '.join(sorted(missing))}")
+        check_notebooks_browser_files(files)
     entry = manifest.get("entry", "main.luau")
     if not isinstance(entry, str) or entry not in files or Path(entry).suffix not in {".lua", ".luau"}:
         raise ValueError("neocloud.json needs an entry pointing to a Luau file inside the app")

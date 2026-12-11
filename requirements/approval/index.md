@@ -17,6 +17,6 @@ Framework7 provides the panel, navigation bar, lists, searchbar, segmented contr
 
 ## Fleet UIKit
 
-The Fleet web window follows the approved reading layouts. See the [migration criteria](../index.md#fleet-uikit-migration) for the responsive panes and packaged assets.
+**Independent UX approval pending** for the responsive Fleet build. Revision `710eb5b983e08549` is available on [vos-dev](https://vos-dev.beluga-sirius.ts.net:8443/apps/notebooks/). The [deployment](https://gitlab.beluga-sirius.ts.net/flying-dice/vos-dev-ansible/-/pipelines/22696) and browser checks provide evidence for the reviewer. Record the independent review decision and any findings against the revision on [NEOC-591](https://flying-dice.atlassian.net/browse/NEOC-591). See the [migration criteria](../index.md#fleet-uikit-migration) for the responsive panes and packaged assets.
 
 The comparison fixture includes explicit wiki links and tags in the Markdown. The browser presents that content in the note as well as the related-note cards and tag chips.

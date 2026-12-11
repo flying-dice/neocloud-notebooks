@@ -127,7 +127,7 @@ class Workspace:
 
 
 @contextmanager
-def serve(public_dir, workspace):
+def serve(public_dir, workspace, *, port=0):
     class Handler(SimpleHTTPRequestHandler):
         def translate_path(self, path):
             return super().translate_path(path.removeprefix(MOUNT))
@@ -157,7 +157,7 @@ def serve(public_dir, workspace):
 
         do_GET = do_POST = do_PATCH = do_DELETE = dispatch
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=public_dir)) as server:
+    with ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=public_dir)) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:

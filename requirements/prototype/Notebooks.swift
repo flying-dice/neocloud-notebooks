@@ -1,4 +1,5 @@
 // Notebooks: a single-file SwiftUI prototype of the Notebooks window (designs/002-notebooks-window.md).
+// The Fleet browser preview uses the production Svelte components. Run npm run preview:design at the repository root.
 //
 // Build and run (macOS 14 or later):
 //   swiftc -parse-as-library -swift-version 5 -O Notebooks.swift -o /tmp/Notebooks && /tmp/Notebooks

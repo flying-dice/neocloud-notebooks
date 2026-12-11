@@ -59,21 +59,22 @@ class ReleasePackageTests(unittest.TestCase):
     def test_notebooks_checkout_packages_its_browser_imports_and_licenses(self):
         source = Path(__file__).resolve().parents[1] / "app"
         with tarfile.open(package(source, "v1.0.0", self.output)) as bundle:
-            self.assertTrue({
-                "public/index.html",
-                "public/style.css",
-                "public/app.js",
-                "public/uikit.js",
-                "public/uikit-notices.txt",
-                "public/vendor/markdown-it.min.js",
-                "public/vendor/markdown-it-LICENSE.txt",
-            }.issubset(bundle.getnames()))
+            names = bundle.getnames()
+            self.assertIn("public/index.html", names)
+            self.assertIn("public/notices.txt", names)
+            entry = next(name for name in names if name.startswith("public/assets/") and name.endswith(".js"))
+            self.assertTrue(any(name.startswith("public/assets/") and name.endswith(".css") for name in names))
         shutil.copytree(source, self.app, dirs_exist_ok=True)
-        (self.app / "public/vendor/markdown-it.min.js").unlink()
-        with self.assertRaisesRegex(ValueError, "missing Notebooks browser assets: public/vendor/markdown-it.min.js"):
+        (self.app / entry).unlink()
+        with self.assertRaisesRegex(ValueError, f"missing Notebooks browser assets: {entry}"):
             package(self.app, "v1.0.0", self.output)
 
     def test_symlink_is_rejected(self):
-        (self.app / "elsewhere.luau").symlink_to(self.root / "elsewhere.luau")
+        try:
+            (self.app / "elsewhere.luau").symlink_to(self.root / "elsewhere.luau")
+        except OSError as error:
+            if getattr(error, "winerror", None) != 1314:
+                raise
+            self.skipTest("Windows requires symlink privileges")
         with self.assertRaisesRegex(ValueError, "symlink"):
             package(self.app, "v1.0.0", self.output)

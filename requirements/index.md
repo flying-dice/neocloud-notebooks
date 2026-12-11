@@ -101,17 +101,19 @@ Grounded in a brief of what the current app does (people write and read notes, l
 
 ## Fleet UIKit migration
 
+The [browser design preview](prototype/README.md) runs the production Svelte views with sample data. The SwiftUI prototype and its approved captures specify placement and responsive behavior. The browser preview and the installed app use the same Fleet UI Kit controls.
+
 - At 900 CSS pixels and wider, Library, Notes and Note appear side by side. From 700 to 899 pixels, Library opens from the Notes bar. Below 700 pixels the panes form a stack with back controls.
-- In light and dark the window uses Fleet UIKit controls and the approved teal-accented layout. Read and Write retain the same Markdown, navigation and save workflows.
+- In light and dark the window uses shared UI Kit controls, the prototype’s blue selection, colored Library and note tiles, and centered empty states. A no-result search shows Search above the field and identifies the active notebook in the empty state. Read and Write retain the same Markdown, navigation and save workflows.
 - A packaged Notebooks window loads its browser assets from its own origin at both forms of the app URL, including a mount without a trailing slash. The human and agent API routes keep their existing contracts.
 
 Packaged browser acceptance passed in Chrome and WebKit. The approved iPad and iPhone reading views set the layout and spacing. The browser uses its own system chrome. Library and note actions use keyboard-accessible dialogs. The responsive checks use CSS pixels.
 
 See [approved designs](approval/index.md) and [window design](designs/002-notebooks-window.md).
 
-| Running Notebooks app | Light | Dark |
+| Earlier Fleet web build | Light | Dark |
 | --- | --- | --- |
 | iPad | [Library, notes and reader](designs/images/notebooks-fleet-ipad-light.png) | [Library, notes and reader](designs/images/notebooks-fleet-ipad-dark.png) |
 | iPhone | [Reader](designs/images/notebooks-fleet-iphone-light.png) | [Reader](designs/images/notebooks-fleet-iphone-dark.png) |
 
-The screenshots show a clean-checkout release archive installed on NeoCloud. Its Markdown renderer, fonts and UI served from the app mount. The database-backed checks verified backlink rewrites on rename, agent edits, revision conflicts, search and notebook persistence after restart.
+These earlier screenshots show a clean-checkout release archive installed on NeoCloud. Its Markdown renderer, fonts and UI served from the app mount. The database-backed checks verified backlink rewrites on rename, agent edits, revision conflicts, search and notebook persistence after restart.

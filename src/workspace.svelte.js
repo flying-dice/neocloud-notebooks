@@ -1,19 +1,21 @@
-import './uikit.js';
-import './vendor/markdown-it.min.js';
+import MarkdownIt from 'markdown-it';
+import { tick } from 'svelte';
 
-const md = window.markdownit({ html: false, linkify: true, breaks: true });
-const $el = selector => document.querySelector(selector);
-const searchInput = $el('#search');
+const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+const findElement = selector => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
-const state = {
+const compact = matchMedia('(width < 700px)');
+const wide = matchMedia('(width >= 900px)');
+const initialNote = Number(params.get('note')) || null;
+export const state = $state({
   notebooks: [], notebook: Number(params.get('notebook')) || 0,
-  notes: [], note: Number(params.get('note')) || null, showNote: params.has('note'),
+  notes: [], note: initialNote, showNote: initialNote !== null,
   mode: 'Read', filter: '', search: '', error: '', draft: '', conflict: null, savingError: false,
-};
+  ready: false, compact: compact.matches, libraryOpen: compact.matches && initialNote === null, toast: '', saveStatus: 'Saved',
+});
 const marks = { loading: 'Saving…', saved: 'Saved', conflict: 'Changed elsewhere' };
 let pendingSave;
 let saveRequest;
-let ready = false;
 const fold = string => String(string).trim().toLocaleLowerCase();
 function tagsIn(text) {
   return [...text.matchAll(/(?<![\p{L}\p{N}#/])#([\p{L}\p{N}_/-]+)/gu)]
@@ -122,6 +124,13 @@ function short(body) {
   const lines = body.split('\n').map(line => line.trim()).filter(Boolean);
   return (lines.find(line => !line.startsWith('# ')) || lines[0] || '').replace(/[*_~`]/g, '').slice(0, 160);
 }
+export function searchExcerpt(note, query) {
+  const term = fold(query);
+  if (!term) return short(note.body);
+  if (fold(note.title).includes(term)) return short(note.body);
+  const line = note.body.split('\n').find(text => fold(text).includes(term));
+  return line?.trim().slice(0, 160) || short(note.body);
+}
 function timestamp(time, detail = false) {
   const date = new Date(time);
   const now = new Date();
@@ -151,28 +160,24 @@ async function api(path, method = 'GET', data) {
 }
 function error(failure) {
   state.error = failure.message || String(failure);
-  renderDetail(true);
 }
 let toastTimer;
 function toast(message) {
-  const region = $el('.toast');
-  region.textContent = message;
+  state.toast = message;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { region.textContent = ''; }, 2300);
+  toastTimer = setTimeout(() => { state.toast = ''; }, 2300);
 }
 
-const compact = matchMedia('(width < 700px)');
-const wide = matchMedia('(width >= 900px)');
-function showLibrary(open, focus = true) {
-  const opened = open && !wide.matches;
-  $el('.workspace').classList.toggle('show-library', opened);
-  $el('.sidebar-toggle').setAttribute('aria-expanded', String(opened));
-  for (const pane of document.querySelectorAll('.note-list, .detail-pane')) {
-    pane.inert = opened;
+async function showLibrary(open, focus = true) {
+  state.libraryOpen = open && !wide.matches;
+  if (focus) {
+    await tick();
+    const target = state.libraryOpen
+      ? (compact.matches ? '#library-title' : '.ui-workspace-primary-back')
+      : (compact.matches ? '.ui-workspace-compact-toggle' : '.ui-workspace-overlay-toggle');
+    findElement(target)?.focus();
   }
-  if (focus) $el(opened ? '.library-back' : '.sidebar-toggle').focus();
 }
-wide.addEventListener('change', () => showLibrary(false, false));
 function syncRow(note) {
   const index = state.notes.findIndex(old => old.id === note.id);
   if (index === -1) state.notes.push(note);
@@ -186,10 +191,11 @@ async function refresh({ quiet = false } = {}) {
   try {
     const before = current();
     const result = await api(`workspace?notebook=${state.notebook || ''}`);
-    const changed = !ready || JSON.stringify(result) !== JSON.stringify({
+    const changed = !state.ready || JSON.stringify(result) !== JSON.stringify({
       notebook: state.notebook, notebooks: state.notebooks, notes: state.notes,
     });
-    ready = true;
+    state.ready = true;
+    if (!quiet && !state.savingError && !state.conflict) state.error = '';
     if (!changed) return;
     Object.assign(state, result);
     const latest = current();
@@ -206,22 +212,13 @@ async function refresh({ quiet = false } = {}) {
     }
     if (latest && !before && state.mode === 'Write') state.draft = latest.body;
     if (state.filter.startsWith('#') && !state.notes.some(item => metadata(item.body).tags.includes(state.filter.slice(1)))) state.filter = '';
-    render({ preserveEditor: state.mode === 'Write' && (unsaved || !before || latest?.revision === before.revision) });
   } catch (failure) {
-    if (!quiet) {
-      if (!ready) renderNotes();
-      error(failure);
-    }
+    if (!quiet) error(failure);
   } finally {
     refreshing = false;
   }
 }
 
-function render({ preserveEditor = false } = {}) {
-  renderLibrary();
-  renderNotes();
-  renderDetail(preserveEditor);
-}
 function sortedNotes() {
   return [...state.notes].sort((a, b) => Number(b.bookmarked) - Number(a.bookmarked) || b.updated.localeCompare(a.updated));
 }
@@ -240,58 +237,8 @@ function filtered() {
   return notes;
 }
 
-function libraryRow(title, symbol, action, value = '', count = '') {
-  return `<li><a href="#library" class="item-link item-content external ${action === 'filter' && value === state.filter ? 'selected' : ''}"
-    data-action="${action}" data-value="${esc(value)}" data-testid="library-${action === 'filter' ? esc(value || 'all') : action}" aria-current="${action === 'filter' && value === state.filter}" aria-label="${esc(title)}"><span class="item-media library-mark">${icon(symbol)}</span>
-    <span class="item-inner"><span class="item-title">${esc(title)}</span><span class="item-after">${count}</span></span>
-  </a></li>`;
-}
-
-function renderLibrary() {
-  const tags = new Map();
-  for (const note of state.notes) for (const tag of metadata(note.body).tags) tags.set(tag, (tags.get(tag) || 0) + 1);
-  const items = [...tags].sort(([a], [b]) => a.localeCompare(b));
-  const bookmarks = state.notes.filter(note => note.bookmarked).length;
-  $el('#library').innerHTML = `<div class="list list-strong inset"><ul>
-    ${libraryRow(notebook()?.name || 'Choose Notebook', 'book_closed_fill', 'notebook-menu', '', state.notes.length)}
-  </ul></div><div class="list list-strong inset"><ul>
-    ${libraryRow('All Notes', 'doc_text', 'filter', '', state.notes.length)}
-    ${libraryRow('Bookmarked', 'bookmark', 'filter', 'bookmarks', bookmarks)}
-    ${libraryRow('Graph', 'point_3_connected_trianglepath_dotted', 'filter', 'graph')}
-    ${libraryRow('Today’s Note', 'calendar', 'today')}
-  </ul></div>
-  ${items.length ? `<div class="block-title">Tags</div><div class="list inset"><ul>
-    ${items.map(([tag, count]) => libraryRow(tag, 'number', 'filter', '#' + tag, count)).join('')}
-  </ul></div>` : ''}`;
-}
-
-function tileColor(tag) {
-  if (!tag) return 'untagged';
-  const sum = Array.from(tag).reduce((total, char) => total * 31 + char.codePointAt(0) >>> 0, 0);
-  return ['teal', 'blue', 'purple'][sum % 3];
-}
-
-function renderNotes() {
-  const notes = filtered();
-  const title = state.filter === 'bookmarks' ? 'Bookmarked' : state.filter.startsWith('#') ? state.filter : 'All Notes';
-  $el('#list-title').textContent = title;
-  $el('#list-header').textContent = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
-  $el('#note-list').innerHTML = notes.length ? `<div class="list media-list inset list-dividers-ios"><ul>
-    ${notes.map(note => `<li><a href="#note" data-testid="note-row" aria-current="${note.id === state.note}" data-action="note" data-id="${note.id}" class="item-link item-content note-row ${note.id === state.note ? 'selected' : ''}">
-      <span class="item-media tile" data-color="${tileColor(metadata(note.body).tags[0])}">${icon(/^(?:\d{4}-\d\d-\d\d|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4})$/.test(note.title) ? 'calendar' : 'doc_text')}</span>
-      <span class="item-inner"><span class="item-title-row">
-      <span class="item-title note-name">${esc(note.title)}</span>${note.bookmarked ? `<span class="item-after" aria-label="Bookmarked">${icon('bookmark_fill')}</span>` : ''}</span>
-      <span class="item-text excerpt">${esc(short(note.body))}</span>
-      <span class="row-meta">${timestamp(note.updated)} ${metadata(note.body).tags.map(tag => esc('#' + tag)).join(' ')}</span>
-      </span></a></li>`).join('')}
-  </ul></div>` : `<div class="block"><strong>${ready ? 'No Notes' : 'Notebook Didn’t Load'}</strong>
-    <p>${state.search ? 'Try another search.' : 'Write a Markdown note to get started.'}</p>
-    <button class="button button-fill" data-action="${ready ? 'compose' : 'reload'}">${ready ? 'New Note' : 'Try Again'}</button></div>`;
-}
-
 function markStatus(text) {
-  const footer = $el('.editor-status');
-  if (footer) footer.textContent = text;
+  state.saveStatus = text;
 }
 
 function readBody(note, tags) {
@@ -316,7 +263,7 @@ function readBody(note, tags) {
     const [index, checked] = available.shift();
     slot.textContent = slot.textContent.replace(/^\[[ xX]\]\s+/, '');
     const label = document.createElement('label');
-    label.className = 'checkbox markdown-task';
+    label.className = 'ui-list-check';
     const task = slot.parentNode === item
       ? [...item.childNodes].filter(node => !node.matches?.('ul, ol')).map(node => node.textContent).join('').trim()
       : slot.parentNode.textContent.trim();
@@ -374,62 +321,6 @@ function graph() {
       <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${graphPoints}
     </div></div>`;
 }
-function renderDetail(preserve = false) {
-  const region = $el('#detail');
-  $el('.workspace').classList.toggle('show-note', state.showNote || state.filter === 'graph');
-  const note = current();
-  const starred = $el('.detail-action[data-action="bookmark"]');
-  starred.setAttribute('image', note?.bookmarked ? 'bookmark_fill' : 'bookmark');
-  starred.setAttribute('aria-pressed', String(Boolean(note?.bookmarked)));
-  for (const control of document.querySelectorAll('.detail-action')) control.hidden = !note || state.filter === 'graph';
-  if (preserve && region.querySelector('textarea')) {
-    renderEditorNotice();
-    return;
-  }
-  if (state.filter === 'graph') { region.innerHTML = graph(); return; }
-  if (!note && state.conflict !== 'deleted') {
-    region.innerHTML = `<div class="paper">${state.error ? `<p role="alert">${esc(state.error)}</p>` : ''}
-      <h1>Select a Note</h1><p class="meta">Open a note to read its Markdown, links and backlinks.</p></div>`;
-    return;
-  }
-  const isWrite = state.mode === 'Write' || !note;
-  let body;
-  if (isWrite) {
-    body = `<div class="item-input-wrap"><textarea id="draft" data-testid="draft" aria-label="Markdown text" placeholder="Start writing" spellcheck="true">${esc(state.draft)}</textarea></div>
-      <div class="editor-status meta" aria-live="polite">${state.savingError ? 'Couldn’t save' : marks.saved}</div>`;
-  } else {
-    const details = metadata(note.body);
-    const linked = state.notes.filter(candidate => candidate.id !== note.id)
-      .map(candidate => ({ candidate, excerpt: backlinkExcerpt(candidate, note.title) }))
-      .filter(({ excerpt }) => excerpt);
-    const buttons = notes => notes.map(title => `<li><a class="item-link item-content" href="#note" data-action="follow" data-title="${esc(title)}">
-      <div class="item-media">${icon('link')}</div><div class="item-inner"><div class="item-title">${esc(title)}</div></div>${icon('chevron.right')}</a></li>`).join('');
-    body = `<p class="meta">${timestamp(note.updated, true)}</p>
-      ${details.tags.map(tag => `<a href="#tag" class="chip external" data-action="filter" data-value="${esc('#' + tag)}"><span class="chip-label">${esc('#' + tag)}</span></a>`).join('')}
-      <article class="block note-text">${note.body ? readBody(note, details.tags) : '<h2>Nothing Written</h2><p>Switch to Write to begin.</p>'}</article>
-      ${details.links.length ? `<div class="linked-notes"><h2>Related note</h2><div class="list list-strong inset"><ul>${buttons(details.links)}</ul></div></div>` : ''}
-      <div class="linked-notes"><h2>Linked from</h2><div class="list list-strong inset"><ul>${linked.length
-        ? linked.map(({ candidate, excerpt }) => `<li><a class="item-link item-content" href="#note" data-action="note" data-id="${candidate.id}">
-          <div class="item-media">${icon('arrow_turn_down_right')}</div><div class="item-inner"><div class="item-title">${esc(candidate.title)}
-            <div class="item-subtitle">${esc(excerpt)}</div></div></div>${icon('chevron.right')}</a></li>`).join('')
-        : '<li class="item-content">Link here from another note with [[Title]].</li>'}</ul></div></div>`;
-  }
-  region.innerHTML = `<div class="paper">
-    <div class="segmented" data-testid="note-mode" role="group" aria-label="Note mode">${['Read', 'Write'].map(mode => `<button class="button ${state.mode === mode ? 'button-active' : ''}" data-testid="mode-${mode.toLowerCase()}" data-action="mode" data-value="${mode}" aria-pressed="${state.mode === mode}">${mode}</button>`).join('')}</div>
-    <h1>${esc(note?.title || 'Note deleted')}</h1><div id="editor-notice" role="status"></div>${body}</div>`;
-  renderEditorNotice();
-}
-function renderEditorNotice() {
-  const notice = $el('#editor-notice');
-  if (!notice) return;
-  if (state.conflict === 'deleted') {
-    notice.innerHTML = '<p>This note was deleted somewhere else. Your draft is still here.</p><button class="button button-fill" data-action="rescue">Save as New Note</button><button class="button" data-action="discard">Discard</button>';
-  } else if (state.conflict) {
-    notice.innerHTML = '<p>This note changed somewhere else.</p><div class="buttons-row"><button class="button button-fill" data-action="keep">Keep Mine</button><button class="button" data-action="theirs">Use Theirs</button></div>';
-  } else {
-    notice.textContent = state.error;
-  }
-}
 async function saveDraft() {
   clearTimeout(pendingSave);
   if (saveRequest) await saveRequest;
@@ -447,16 +338,13 @@ async function saveDraft() {
       syncRow(result);
       state.error = '';
       state.savingError = false;
-      renderNotes();
       markStatus(marks.saved);
-      renderEditorNotice();
       return true;
     })
     .catch(failure => {
       state.error = failure.message;
       state.savingError = true;
       markStatus(failure.status === 409 ? marks.conflict : 'Couldn’t save');
-      renderEditorNotice();
       return false;
     });
   const saved = await saveRequest;
@@ -479,12 +367,12 @@ async function openNote(note, mode = 'Read') {
   if (state.filter === 'graph' || !filtered().some(item => item.id === note.id)) {
     state.filter = '';
     state.search = '';
-    searchInput.value = '';
   }
-  render();
-  $el('#detail').scrollTop = 0;
+  markStatus(marks.saved);
   showLibrary(false, false);
-  if (compact.matches) $el('#detail-title').focus();
+  await tick();
+  findElement('#detail').scrollTop = 0;
+  if (compact.matches) (mode === 'Write' ? findElement('#draft') : findElement('#detail h1'))?.focus();
 }
 async function makeNote(title, follow = false) {
   if (!await canLeave() || !state.notebook) return;
@@ -500,22 +388,23 @@ async function switchLibrary(id) {
   state.note = null;
   state.mode = 'Read';
   state.filter = state.search = '';
-  searchInput.value = '';
   state.showNote = false;
   showLibrary(false, false);
   await refresh();
 }
-const sheet = $el('#sheet');
+let sheet;
 
-function openSheet(title, content = '') {
+function openSheet(title, content = '', placement = '') {
+  sheet.classList.toggle('ui-sheet--top', placement === 'top');
+  sheet.classList.toggle('ui-sheet--form', placement === 'form');
   sheet.innerHTML = `<header><h2 id="sheet-title">${esc(title)}</h2></header>${content}`;
   if (!sheet.open) sheet.showModal();
 }
 
 function actionMenu(title, entries) {
-  openSheet(title, `<div class="sheet-actions">
-    ${entries.map(({ label, danger }, index) => `<button type="button" class="sheet-option ${danger ? 'danger' : ''}" data-choice="${index}">${esc(label)}</button>`).join('')}
-    <button type="button" class="sheet-option" data-dismiss>Cancel</button>
+  openSheet(title, `<div class="ui-sheet-choices">
+    ${entries.map(({ label, danger }, index) => `<button type="button" class="ui-sheet-option ${danger ? 'danger' : ''}" data-choice="${index}">${esc(label)}</button>`).join('')}
+    <button type="button" class="ui-sheet-option" data-dismiss>Cancel</button>
   </div>`);
   sheet.querySelectorAll('[data-choice]').forEach((button, index) => {
     button.onclick = () => entries[index].run();
@@ -525,18 +414,18 @@ function actionMenu(title, entries) {
 }
 
 function formSheet({ title, message, label, value = '', maxLength, submit, danger = false, run }) {
-  openSheet(title, `<form class="sheet-form">
+  openSheet(title, `<form class="ui-sheet-form">
     <p>${esc(message)}</p>
     ${label ? `<input aria-label="${esc(label)}" value="${esc(value)}" maxlength="${maxLength}" required data-testid="dialog-input">` : ''}
-    <p class="sheet-error" role="alert"></p>
-    <div class="sheet-controls">
+    <p class="ui-sheet-error" role="alert"></p>
+    <div class="ui-sheet-actions">
       <button type="button" class="button" data-dismiss>Cancel</button>
       <button type="submit" class="button ${danger ? 'danger' : 'button-fill'}">${esc(submit)}</button>
     </div>
-  </form>`);
+  </form>`, label ? 'form' : '');
   const form = sheet.querySelector('form');
   const input = form.querySelector('input');
-  const status = form.querySelector('.sheet-error');
+  const status = form.querySelector('.ui-sheet-error');
   const cancel = form.querySelector('[data-dismiss]');
   const confirm = form.querySelector('[type="submit"]');
   cancel.onclick = () => sheet.close();
@@ -605,7 +494,6 @@ function noteMenu() {
           syncRow(renamed);
           state.draft = renamed.body;
           await refresh();
-          render();
         },
       }),
     },
@@ -619,7 +507,6 @@ function noteMenu() {
           state.showNote = false;
           state.mode = 'Read';
           await refresh();
-          render();
         },
       }),
     },
@@ -628,11 +515,11 @@ function noteMenu() {
 
 function gotoNote() {
   let candidates = [];
-  openSheet('Go to Note', `<div class="sheet-form">
+  openSheet('Go to Note', `<div class="ui-sheet-form">
     <input aria-label="Find or make a note" placeholder="Find or make a note" maxlength="120" data-testid="goto-search">
     <ul class="goto-results"></ul>
     <button type="button" class="button" data-dismiss>Cancel</button>
-  </div>`);
+  </div>`, 'top');
   sheet.querySelector('[data-dismiss]').onclick = () => sheet.close();
   const input = sheet.querySelector('input');
   function results() {
@@ -655,9 +542,9 @@ function gotoNote() {
       .filter(note => score(note)).slice(0, 8);
     const create = query && !state.notes.some(note => fold(note.title) === query);
     const list = sheet.querySelector('.goto-results');
-    list.innerHTML = candidates.map(note => `<li><button class="list-button" data-id="${note.id}">${esc(note.title)}</button></li>`).join('')
-      + (create ? `<li><button class="list-button" data-id="0">Make “${esc(input.value.trim())}”</button></li>` : '')
-      || '<li class="item-content">No notes yet</li>';
+    list.innerHTML = candidates.map(note => `<li><button class="ui-sheet-option" data-id="${note.id}">${esc(note.title)}</button></li>`).join('')
+      + (create ? `<li><button class="ui-sheet-option" data-id="0">Make “${esc(input.value.trim())}”</button></li>` : '')
+      || '<li class="ui-list-row">No notes yet</li>';
     list.onclick = event => {
       const button = event.target.closest('[data-id]');
       if (!button) return;
@@ -679,107 +566,134 @@ async function activate(control) {
   try {
     const note = current();
     switch (control.dataset.action) {
-      case 'sidebar': showLibrary(!$el('.workspace').classList.contains('show-library')); break;
+      case 'sidebar': showLibrary(!state.libraryOpen); break;
       case 'notebook-menu': notebookMenu(); break;
+      case 'list-menu': actionMenu('Notes actions', [
+        { label: 'Go to Note', run: gotoNote },
+        { label: 'Today’s Note', run: () => { sheet.close(); makeNote(localDate(), true).catch(error); } },
+      ]); break;
       case 'note-menu': noteMenu(); break;
       case 'reload': await refresh(); break;
       case 'compose': await makeNote(); break;
       case 'today': await makeNote(localDate(), true); break;
-      case 'goto': gotoNote(); break;
       case 'follow': await makeNote(control.dataset.title, true); break;
       case 'note': await openNote(state.notes.find(item => item.id === Number(control.dataset.id))); break;
       case 'filter':
         if (!await canLeave()) break;
         state.filter = control.dataset.value;
-        state.search = ''; searchInput.value = '';
+        state.search = '';
         if (!filtered().some(item => item.id === state.note)) state.note = null;
         if (state.filter !== 'graph') state.showNote = false;
-        showLibrary(false, false); render();
-        if (compact.matches && state.filter === 'graph') $el('#detail-title').focus();
-        else if (!wide.matches) $el('#list-title').focus();
+        showLibrary(false, false);
+        await tick();
+        if (compact.matches && state.filter === 'graph') findElement('#detail-title').focus();
+        else if (!wide.matches) findElement('#list-title').focus();
         break;
       case 'back':
-        if (await canLeave()) { state.showNote = false; if (state.filter === 'graph') state.filter = ''; render(); $el('#list-title').focus(); }
-        break;
-      case 'mode':
-        if (control.dataset.value !== state.mode && await canLeave()) {
-          state.mode = control.dataset.value; state.draft = current().body; render();
-          if (state.mode === 'Write') $el('#draft')?.focus();
-          else $el('[data-testid="mode-read"]')?.focus();
+        if (!await canLeave()) break;
+        state.showNote = false;
+        state.mode = 'Read';
+        if (state.filter === 'graph') {
+          state.filter = '';
+          await showLibrary(true);
+        } else {
+          await tick();
+          findElement('#list-title').focus();
         }
         break;
       case 'bookmark':
         if (note && await canLeave()) {
           const saved = await api(`notes/${note.id}/bookmark`, 'PATCH', { bookmarked: !current().bookmarked });
-          syncRow(saved); render();
+          syncRow(saved);
         }
         break;
       case 'theirs':
-        if (current()) { state.draft = current().body; state.conflict = null; state.savingError = false; state.error = ''; render(); }
+        if (current()) { state.draft = current().body; state.conflict = null; state.savingError = false; state.error = ''; }
         break;
       case 'keep':
-        state.conflict = null; state.savingError = false; await saveDraft(); renderEditorNotice(); break;
+        state.conflict = null; state.savingError = false; await saveDraft(); break;
       case 'rescue': {
         const replacement = await api('notes', 'POST', { notebook_id: state.notebook });
-        syncRow(replacement); state.note = replacement.id; state.conflict = null; await saveDraft(); render(); break;
+        syncRow(replacement); state.note = replacement.id; state.conflict = null; await saveDraft(); break;
       }
       case 'discard':
-        state.conflict = null; state.savingError = false; state.draft = ''; state.note = null; state.showNote = false; render(); break;
+        state.conflict = null; state.savingError = false; state.draft = ''; state.note = null; state.showNote = false; break;
     }
   } catch (failure) { error(failure); }
 }
 
-document.addEventListener('click', event => {
-  const control = event.target.closest('[data-action]');
-  if (!control) return;
-  if (control.tagName === 'A') event.preventDefault();
-  activate(control);
-});
+export async function setMode(mode) {
+  if (mode === state.mode) return true;
+  if (!await canLeave() || !current()) return false;
+  state.mode = mode;
+  state.draft = current().body;
+  await tick();
+  if (mode === 'Write') findElement('#draft')?.focus();
+  return true;
+}
 
-// Fleet exposes the host as the keyboard focus target. Its keyboard
-// activation emits a custom event instead of the click used by the DOM.
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' && event.key !== ' ') return;
-  const control = event.target.closest('ui-button[data-action]');
-  if (!control || event.repeat) return;
-  event.preventDefault();
-  activate(control);
-});
-document.addEventListener('input', event => {
-  if (event.target === searchInput) { state.search = searchInput.value; renderNotes(); }
-  if (event.target.id === 'draft') {
-    state.draft = event.target.value;
-    if (!state.conflict) {
-      state.error = '';
-      renderEditorNotice();
-      markStatus('Edited');
+export function editDraft(value) {
+  state.draft = value;
+  clearTimeout(pendingSave);
+  if (state.conflict) return;
+  state.error = '';
+  markStatus('Edited');
+  pendingSave = setTimeout(saveDraft, 800);
+}
+
+export function start() {
+  sheet = findElement('#sheet');
+  const subscriptions = new AbortController();
+  const { signal } = subscriptions;
+  const adaptLayout = async () => {
+    const focused = document.activeElement;
+    state.compact = compact.matches;
+    await showLibrary(false, false);
+    if (focused instanceof HTMLElement && !focused.getClientRects().length) {
+      findElement(state.compact && (state.showNote || state.filter === 'graph')
+        ? '#detail-title, #detail h1' : '#list-title')?.focus();
     }
-    clearTimeout(pendingSave);
-    if (!state.conflict) pendingSave = setTimeout(saveDraft, 800);
-  }
-});
-document.addEventListener('change', async event => {
-  if (!event.target.matches('[data-task]')) return;
-  const note = current();
-  const lines = note.body.split('\n');
-  const index = Number(event.target.dataset.task);
-  lines[index] = lines[index].replace(/\[([xX ])\]/, event.target.checked ? '[x]' : '[ ]');
-  try {
-    syncRow(await api(`notes/${note.id}`, 'PATCH', { body: lines.join('\n'), revision: note.revision }));
-    render();
-  } catch (failure) {
-    event.target.checked = !event.target.checked;
-    error(failure);
-    $el(`[data-task="${index}"]`)?.focus();
-  }
-});
-document.addEventListener('keydown', event => {
-  if (!sheet.open && event.key === 'Escape' && $el('.workspace').classList.contains('show-library')) showLibrary(false);
-  if (!sheet.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); gotoNote(); }
-});
-window.addEventListener('beforeunload', event => {
-  if (state.conflict || (current() && state.mode === 'Write' && state.draft !== current().body)) event.preventDefault();
-});
-window.addEventListener('online', () => refresh());
-setInterval(() => { if (!document.hidden) refresh({ quiet: true }); }, 4500);
-refresh();
+  };
+  compact.addEventListener('change', adaptLayout, { signal });
+  wide.addEventListener('change', adaptLayout, { signal });
+  document.addEventListener('click', event => {
+    const control = event.target.closest('[data-action]');
+    if (!control || control.matches('ui-button')) return;
+    if (control.tagName === 'A') event.preventDefault();
+    activate(control);
+  }, { signal });
+
+  document.addEventListener('primaryActionTriggered', event => {
+    if (event.target.matches('ui-button[data-action]')) activate(event.target);
+  }, { signal });
+  document.addEventListener('buttonTapped', event => {
+    if (event.target.matches('ui-content-unavailable-view[data-action]')) activate(event.target);
+  }, { signal });
+  document.addEventListener('change', async event => {
+    if (!event.target.matches('[data-task]')) return;
+    const note = current();
+    const lines = note.body.split('\n');
+    const index = Number(event.target.dataset.task);
+    lines[index] = lines[index].replace(/\[([xX ])\]/, event.target.checked ? '[x]' : '[ ]');
+    try {
+      syncRow(await api(`notes/${note.id}`, 'PATCH', { body: lines.join('\n'), revision: note.revision }));
+    } catch (failure) {
+      event.target.checked = !event.target.checked;
+      error(failure);
+      findElement(`[data-task="${index}"]`)?.focus();
+    }
+  }, { signal });
+  document.addEventListener('keydown', event => {
+    if (!sheet.open && event.key === 'Escape' && state.libraryOpen && !state.compact) showLibrary(false);
+    if (!sheet.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); gotoNote(); }
+  }, { signal });
+  window.addEventListener('beforeunload', event => {
+    if (state.conflict || (current() && state.mode === 'Write' && state.draft !== current().body)) event.preventDefault();
+  }, { signal });
+  window.addEventListener('online', () => refresh(), { signal });
+  const poll = setInterval(() => { if (!document.hidden) refresh({ quiet: true }); }, 4500);
+  refresh();
+  return () => { subscriptions.abort(); clearInterval(poll); clearTimeout(pendingSave); clearTimeout(toastTimer); };
+}
+
+export { current, notebook, metadata, short, timestamp, filtered, graph, readBody, backlinkExcerpt };
