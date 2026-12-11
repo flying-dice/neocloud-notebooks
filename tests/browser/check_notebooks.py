@@ -79,6 +79,11 @@ class BrowserChecks(unittest.TestCase):
                     for tag in ("ui-window", "ui-navigation-bar", "ui-button", "ui-search-text-field"):
                         expect(self.page.locator(tag).first).to_be_attached()
                         self.assertTrue(self.page.evaluate("tag => !!customElements.get(tag)", tag))
+                    if (width, height) == (1032, 1376):
+                        expect(self.search).to_be_hidden()
+                        self.page.get_by_test_id("list-actions").tap()
+                        self.control("Find a note", self.page.get_by_test_id("dialog")).tap()
+                        expect(self.search).to_be_focused()
                     search = self.search.bounding_box()
                     summary = self.notes.locator(".list-summary").bounding_box()
                     field = self.notes.locator("ui-search-text-field").bounding_box()
@@ -178,6 +183,11 @@ class BrowserChecks(unittest.TestCase):
         self.page.goto(self.url + "/?note=1")
         expect(self.heading("Launch plan")).to_be_visible()
         expect(self.library).to_be_hidden()
+        title = self.page.get_by_test_id("reader-compact-title")
+        expect(title).to_have_text("Notebooks")
+        bounds = title.bounding_box()
+        self.assertAlmostEqual(bounds["x"] + bounds["width"] / 2, 393 / 2, delta=1)
+        self.assertEqual(self.page.get_by_test_id("note-back").get_attribute("title"), None)
         self.page.get_by_test_id("note-actions").tap()
         self.page.get_by_role("button", name="Rename", exact=True).tap()
         sheet = self.page.get_by_test_id("dialog")

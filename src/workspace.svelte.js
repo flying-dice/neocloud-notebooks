@@ -11,7 +11,7 @@ export const state = $state({
   notebooks: [], notebook: Number(params.get('notebook')) || 0,
   notes: [], note: initialNote, showNote: initialNote !== null,
   mode: 'Read', filter: '', search: '', error: '', draft: '', conflict: null, savingError: false,
-  ready: false, compact: compact.matches, libraryOpen: compact.matches && initialNote === null, toast: '', saveStatus: 'Saved',
+  ready: false, searchVisible: false, compact: compact.matches, libraryOpen: compact.matches && initialNote === null, toast: '', saveStatus: 'Saved',
 });
 const marks = { loading: 'Saving…', saved: 'Saved', conflict: 'Changed elsewhere' };
 let pendingSave;
@@ -602,6 +602,7 @@ async function activate(control) {
       case 'sidebar': showLibrary(!state.libraryOpen); break;
       case 'notebook-menu': notebookMenu(); break;
       case 'list-menu': actionMenu('Notes actions', [
+        { label: 'Find a note', async run() { sheet.close(); state.searchVisible = true; await tick(); findElement('#search')?.focus(); } },
         { label: 'Go to Note', run: gotoNote },
         { label: 'Today’s Note', run: () => { sheet.close(); makeNote(localDate(), true).catch(error); } },
       ]); break;

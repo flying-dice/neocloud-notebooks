@@ -30,8 +30,10 @@
   --ui-workspace-surface: var(--paper);
   --ui-workspace-sidebar-surface: var(--chrome);
   --ui-workspace-separator: var(--divider);
+  --ui-toolbar-glass-fill: var(--grouped-row);
+  --ui-toolbar-glass-border: var(--divider);
 }
-@media (width >= 900px) and (orientation: portrait) {
+@media (width >= 900px) and (aspect-ratio < 1) {
   :root {
     --ui-workspace-primary-width: clamp(180px, 19.9vw, 240px);
     --ui-workspace-list-width: clamp(240px, 25.75vw, 335px);
@@ -51,6 +53,16 @@ ui-navigation-bar { --ui-m-navigation-bar-height: 50px; }
 ui-navigation-bar h2 { margin: 0; font: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 ui-navigation-bar::part(bar) { padding-inline: 16px; }
 ui-navigation-bar::part(trailing) { gap: 0; }
+.library-tablet-title, .library-tablet-menu, .reader-tablet-title, .reader-compact-title { display: none; }
+@media (width < 700px) { .reader-compact-title { display: block; } }
+@media (width >= 900px) and (aspect-ratio < 1) {
+  .library-tablet-title, .reader-tablet-title { display: block; color: var(--ink); font-size: 17px; font-weight: 650; }
+  .library-tablet-menu { display: inline-flex; }
+  #library-title, .library-section-heading, .tablet-library-only-action,
+  .notebook-picker .ui-list-caption, .search-field:not(.search-revealed) { display: none; }
+  #library .library-tags-heading { text-transform: uppercase; color: var(--secondary); font-size: 13px; }
+  .notes-toolbar::part(title) { justify-content: flex-start; }
+}
 .graph-pane { background: var(--chrome); }
 .goto-results { list-style: none; padding: 0; margin: 8px 0; }
 .goto-results li + li { margin-block-start: 3px; }

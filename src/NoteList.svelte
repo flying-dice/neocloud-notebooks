@@ -9,7 +9,7 @@
 </script>
 
 <section class="ui-workspace-list ui-workspace-pane" aria-labelledby="list-title" data-testid="notes-pane" inert={state.libraryOpen}>
-  <ui-navigation-bar appearance="transparent" title-layout="between-items">
+  <ui-navigation-bar class="notes-toolbar" appearance="transparent" title-layout="between-items">
     <ui-button slot="leading" class="ui-workspace-toggle ui-workspace-overlay-toggle" configuration="plain" image="sidebar.left"
       data-action="sidebar" aria-label="Library" aria-controls="library" aria-expanded={state.libraryOpen}
       data-testid="sidebar-toggle"></ui-button>
@@ -25,7 +25,7 @@
     {/if}
   </ui-navigation-bar>
   {#if state.ready && state.notes.length}
-    <ui-search-text-field id="search" class="search-field" placeholder="Search" maxlength="200" appearance="grouped" clear-button-mode="always"
+    <ui-search-text-field id="search" class="search-field" class:search-revealed={state.searchVisible || !!query} placeholder="Search" maxlength="200" appearance="grouped" clear-button-mode="always"
       accessibility-label="Find a note" text={state.search}
       oneditingChanged={event => { state.search = event.detail.text; }}></ui-search-text-field>
   {/if}

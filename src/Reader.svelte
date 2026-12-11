@@ -3,7 +3,7 @@
   import { backlinkExcerpt, editDraft, graph, metadata, readBody, relatedNotes, setMode, state, timestamp } from './workspace.svelte.js';
 
   const modes = [{ title: 'Read' }, { title: 'Write' }];
-  let { note, listTitle } = $props();
+  let { note } = $props();
   let showingGraph = $derived(state.filter === 'graph');
   let writing = $derived(state.mode === 'Write' || !note);
   let selectedIndex = $derived(writing ? 1 : 0);
@@ -35,12 +35,14 @@
 {/snippet}
 
 <section class="ui-workspace-detail ui-workspace-pane" class:graph-pane={showingGraph} aria-label="Note" data-testid="note-pane" inert={state.libraryOpen}>
-  <ui-navigation-bar appearance="transparent" title-layout="between-items">
-    <ui-button slot="leading" class="ui-workspace-detail-back" configuration="plain" image="chevron.left"
-      title={showingGraph ? 'Notebooks' : listTitle} data-action="back" aria-label={showingGraph ? 'Notebooks' : 'Notes list'} data-testid="note-back"></ui-button>
+  <ui-navigation-bar appearance="transparent">
+    <ui-button slot="leading" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-detail-back" configuration="plain"
+      image="chevron.left" data-action="back" aria-label={showingGraph ? 'Notebooks' : 'Notes list'} data-testid="note-back"></ui-button>
     {#if showingGraph}
       <h2 slot="title-view" id="detail-title" tabindex="-1">Graph</h2>
     {:else if note}
+      <h2 slot="leading" class="reader-tablet-title">Note</h2>
+      <h2 slot="title-view" class="reader-compact-title" data-testid="reader-compact-title">Notebooks</h2>
       <ui-button slot="trailing" configuration="plain" image="ellipsis.circle"
         data-action="note-menu" aria-label="Note actions" aria-haspopup="dialog" data-testid="note-actions"></ui-button>
       <ui-button slot="trailing" configuration="plain" image={note.bookmarked ? 'star_fill' : 'star'}

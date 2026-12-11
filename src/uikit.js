@@ -1,5 +1,6 @@
 import 'uikit-lit/styles/fleet-list';
 import 'uikit-lit/styles/fleet-dialog';
+import 'uikit-lit/styles/fleet-toolbar';
 import 'uikit-lit/styles/fleet-workspace';
 import '../node_modules/uikit-lit/dist/components/molecules/content-unavailable-view.js';
 import '../node_modules/uikit-lit/dist/foundation/system-fonts.js';

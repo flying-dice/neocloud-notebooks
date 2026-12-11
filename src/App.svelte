@@ -16,7 +16,7 @@
   <main class="ui-workspace" class:show-primary={state.libraryOpen} class:show-detail={state.showNote || state.filter === 'graph'}>
     <Library />
     <NoteList {notes} title={state.search.trim() ? 'Search' : listTitle} />
-    <Reader {note} {listTitle} />
+    <Reader {note} />
     <button class="ui-workspace-scrim" type="button" data-action="sidebar" aria-label="Close Library" tabindex="-1"></button>
     <div class="toast" role="status" data-testid="toast">{state.toast}</div>
   </main>
