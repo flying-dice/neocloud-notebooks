@@ -54,14 +54,42 @@ Numbers are in [[Pricing]]. Questions to the [[Ideas#Backlog]]. #project #launch
     return workspace
 
 
+def studio_workspace():
+    """The four-note Studio fixture shown in the approved device captures."""
+    workspace = Workspace()
+    workspace.notebooks = {1: "Studio"}
+    rows = [
+        ("Launch brief", """A checklist for the small, quiet release. Keep the path from the first run to the release notes clear.
+
+## Before we publish
+
+- [x] Run the release checklist
+- [ ] Review the first-run copy
+
+[[Navigation map]] #launch
+""", True, "2026-12-03T10:24:00Z"),
+        ("3 Dec 2026", "Decisions from the morning check-in.\n\nConfirm owners in the [[Launch brief]]. #launch", False, "2026-12-03T09:16:00Z"),
+        ("Interview notes", "People need a faster route to the next decision.\n\nCarry the onboarding findings forward in the [[Launch brief]]. #research", False, "2026-12-02T16:00:00Z"),
+        ("Navigation map", "How the library, notes and detail fit together. #design", False, "2026-12-01T10:00:00Z"),
+    ]
+    workspace.notes = {
+        i: dict(workspace.note(i, 1, title, text, bookmark), updated=updated)
+        for i, (title, text, bookmark, updated) in enumerate(rows, 1)
+    }
+    workspace.next_note = len(rows) + 1
+    return workspace
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=4173)
+    parser.add_argument("--fixture", choices=("projects", "studio"), default="projects")
     options = parser.parse_args()
     public = ROOT / "app" / "public"
     if not (public / "index.html").is_file():
         parser.error("run npm run build before opening the design preview")
-    with serve(public, design_workspace(), port=options.port) as url:
+    workspace = studio_workspace() if options.fixture == "studio" else design_workspace()
+    with serve(public, workspace, port=options.port) as url:
         print(f"Notebooks design preview: {url}/?note=1", flush=True)
         try:
             Event().wait()

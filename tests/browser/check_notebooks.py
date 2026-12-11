@@ -100,6 +100,12 @@ class BrowserChecks(unittest.TestCase):
                     if width >= 900:
                         expect(self.library).to_be_visible()
                         self.assertLess(self.library.bounding_box()["x"], self.notes.bounding_box()["x"])
+                        if (width, height) == (1032, 1376):
+                            self.assertAlmostEqual(self.notes.bounding_box()["x"], 205.5, delta=1)
+                            self.assertAlmostEqual(self.detail.bounding_box()["x"], 471, delta=1)
+                        elif (width, height) == (1000, 660):
+                            self.assertAlmostEqual(self.notes.bounding_box()["x"], 280.5, delta=1)
+                            self.assertAlmostEqual(self.detail.bounding_box()["x"], 621, delta=1)
                     if width >= 700:
                         expect(row).to_be_visible()
                         self.assertLess(self.notes.bounding_box()["x"], self.detail.bounding_box()["x"])
@@ -215,6 +221,11 @@ class BrowserChecks(unittest.TestCase):
         self.assertIsNone(self.page.evaluate("window.fixtureHtmlRan"))
         expect(self.detail.get_by_text("[[Literal]] #literal", exact=True)).to_be_visible()
         expect(self.control("Literal", self.detail)).to_have_count(0)
+        related = self.detail.get_by_test_id("related-notes")
+        expect(self.control("Milestones", related)).to_be_visible()
+        self.control("Milestones", related).tap()
+        expect(self.heading("Milestones")).to_be_visible()
+        self.row("Launch plan").tap()
         self.control("the timeline", self.detail).tap()
         expect(self.heading("Milestones")).to_be_visible()
         backlinks = self.detail.get_by_role("heading", name="Linked from").locator("..")
@@ -239,6 +250,24 @@ class BrowserChecks(unittest.TestCase):
         self.control("New idea", self.detail.locator("article")).tap()
         expect(self.heading("New idea")).to_be_visible()
         expect(self.draft).to_have_value("")
+
+    def test_render_highlight_and_completed_task_label(self):
+        self.workspace.notes[1]["body"] = (
+            "Keep the scope small. ==No **new** features after freeze.== `==unchanged==`\n\n"
+            "- [x] Draft the announcement\n  - [ ] Check the date\n"
+        )
+        self.open(393, 852)
+        self.row("Launch plan").tap()
+        article = self.detail.locator("article")
+        expect(article.locator("mark")).to_have_text("No new features after freeze.")
+        expect(article.locator("mark strong")).to_have_text("new")
+        expect(article.locator("code")).to_have_text("==unchanged==")
+        decoration = article.get_by_text("Draft the announcement", exact=True).evaluate(
+            "label => getComputedStyle(label).textDecorationLine")
+        nested = article.get_by_text("Check the date", exact=True).evaluate(
+            "label => getComputedStyle(label).textDecorationLine")
+        self.assertEqual(decoration, "line-through")
+        self.assertEqual(nested, "none")
 
     def test_search_empty_matches_prototype_placement(self):
         self.open(1000, 660)

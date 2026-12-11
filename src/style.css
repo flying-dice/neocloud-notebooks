@@ -31,6 +31,12 @@
   --ui-workspace-sidebar-surface: var(--chrome);
   --ui-workspace-separator: var(--divider);
 }
+@media (width >= 900px) and (orientation: portrait) {
+  :root {
+    --ui-workspace-primary-width: clamp(180px, 19.9vw, 240px);
+    --ui-workspace-list-width: clamp(240px, 25.75vw, 335px);
+  }
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--paper); }
@@ -78,6 +84,8 @@ ui-navigation-bar::part(trailing) { gap: 0; }
 .paper li:has(> .ui-list-check, > p > .ui-list-check) { list-style: none; min-height: 44px; align-content: center; }
 .paper .note-text > :is(ul, ol):has(> li > .ui-list-check) { padding-inline-start: 0; }
 .paper p, .paper li { line-height: 1.5; }
+.paper mark { background: light-dark(#fff2a8, #6e5322); color: inherit; }
+.ui-list-check:has(input:checked) + .markdown-task-text { text-decoration: line-through; }
 .paper .note-text { margin-block: 13px 22px; font-size: 17px; }
 .paper .linked-notes + .linked-notes { border-block-start: 1px solid var(--divider); margin-block-start: 20px; padding-block-start: 6px; }
 .linked-notes .ui-list-row { background: var(--card); border-radius: 8px; color: var(--accent); margin-block-start: 8px; font-weight: 640; }

@@ -44,6 +44,27 @@ function tokenizeWiki(state, silent) {
   return true;
 }
 
+const highlightPattern = /==(?=[^\s=])((?:\\[^\r\n]|[^=\r\n\\]|=(?!=))+?)==(?!=)/y;
+md.inline.ruler.after('backticks', 'notebook_highlight', (state, silent) => {
+  if (!state.src.startsWith('==', state.pos) || state.src[state.pos - 1] === '=') return false;
+  highlightPattern.lastIndex = state.pos;
+  const match = highlightPattern.exec(state.src);
+  if (!match || /\s$/.test(match[1])) return false;
+  const end = state.pos + match[0].length;
+  if (end > state.posMax) return false;
+  if (!silent) {
+    const limit = state.posMax;
+    state.pos += 2;
+    state.posMax = end - 2;
+    state.push('mark_open', 'mark', 1);
+    state.md.inline.tokenize(state);
+    state.push('mark_close', 'mark', -1);
+    state.posMax = limit;
+  }
+  state.pos = end;
+  return true;
+});
+
 md.inline.ruler.after('backticks', 'wikilink', tokenizeWiki);
 md.renderer.rules.wikilink = (tokens, index) => {
   const { label, target } = tokens[index].meta;
@@ -114,6 +135,11 @@ function metadata(body) {
   const tags = tagsIn(withoutLinks).map(match => fold(match[1]));
   return { links: [...new Set(links)], tags: [...new Set(tags)].sort() };
 }
+export function relatedNotes(note) {
+  const links = new Set(metadata(note.body).links.map(fold));
+  return state.notes.filter(candidate => candidate.id !== note.id && links.has(fold(candidate.title)));
+}
+
 function backlinkExcerpt(candidate, target) {
   const line = proseLines(candidate.body).find(line =>
     metadata(line).links.some(title => fold(title) === fold(target)));
@@ -269,7 +295,14 @@ function readBody(note, tags) {
       : slot.parentNode.textContent.trim();
     label.innerHTML = `<input type="checkbox" data-task="${index}" data-testid="markdown-task"
       aria-label="${checked ? 'Done' : 'Not done'}: ${esc(task)}" ${checked ? 'checked' : ''}>`;
-    slot.parentNode.insertBefore(label, slot);
+    const content = document.createElement('span');
+    content.className = 'markdown-task-text';
+    const container = slot.parentNode;
+    container.insertBefore(label, slot);
+    container.insertBefore(content, slot);
+    while (content.nextSibling && !content.nextSibling.matches?.('ul, ol, p, blockquote, pre, table')) {
+      content.append(content.nextSibling);
+    }
   }
   for (const table of template.content.querySelectorAll('table')) {
     const wrapper = document.createElement('div');

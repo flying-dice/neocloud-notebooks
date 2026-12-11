@@ -1,6 +1,6 @@
 <script>
   import EmptyState from "./EmptyState.svelte";
-  import { backlinkExcerpt, editDraft, graph, metadata, readBody, setMode, state, timestamp } from './workspace.svelte.js';
+  import { backlinkExcerpt, editDraft, graph, metadata, readBody, relatedNotes, setMode, state, timestamp } from './workspace.svelte.js';
 
   const modes = [{ title: 'Read' }, { title: 'Write' }];
   let { note, listTitle } = $props();
@@ -12,6 +12,7 @@
     .filter(candidate => candidate.id !== note.id)
     .map(candidate => ({ candidate, excerpt: backlinkExcerpt(candidate, note.title) }))
     .filter(item => item.excerpt) : []);
+  let related = $derived(note && !writing ? relatedNotes(note).map(candidate => ({ candidate })) : []);
   let tags = $derived(note && !writing ? metadata(note.body).tags : []);
 
   async function changeMode(event) {
@@ -20,6 +21,18 @@
     if (!await setMode(next)) control.selectedSegmentIndex = selectedIndex;
   }
 </script>
+
+{#snippet links(items, image)}
+  <ul class="ui-list">
+    {#each items as { candidate, excerpt } (candidate.id)}
+      <li><a class="ui-list-row" href="#note" data-action="note" data-id={candidate.id}>
+        <span class="ui-list-media"><ui-image-view {image} point-size="17" aria-hidden="true"></ui-image-view></span>
+        <span class="ui-list-content">{candidate.title}{#if excerpt}<span class="backlink-excerpt ui-list-secondary">{excerpt}</span>{/if}</span>
+        <ui-image-view image="chevron.right" point-size="12" aria-hidden="true"></ui-image-view>
+      </a></li>
+    {/each}
+  </ul>
+{/snippet}
 
 <section class="ui-workspace-detail ui-workspace-pane" class:graph-pane={showingGraph} aria-label="Note" data-testid="note-pane" inert={state.libraryOpen}>
   <ui-navigation-bar appearance="transparent" title-layout="between-items">
@@ -85,18 +98,16 @@
             <EmptyState image="square.and.pencil" title="Nothing Written" message="Choose Write to start the note." heading="h2" />
           {/if}
         </article>
+        {#if related.length}
+          <section class="linked-notes" aria-labelledby="related-notes-title" data-testid="related-notes">
+            <h2 id="related-notes-title">{related.length === 1 ? 'Related note' : 'Related notes'}</h2>
+            {@render links(related, 'link')}
+          </section>
+        {/if}
         <section class="linked-notes">
           <h2>Linked from</h2>
           {#if backlinks.length}
-            <ul class="ui-list">
-              {#each backlinks as { candidate, excerpt } (candidate.id)}
-                <li><a class="ui-list-row" href="#note" data-action="note" data-id={candidate.id}>
-                  <span class="ui-list-media"><ui-image-view image="arrow_turn_down_right" point-size="17" aria-hidden="true"></ui-image-view></span>
-                  <span class="ui-list-content">{candidate.title}<span class="backlink-excerpt ui-list-secondary">{excerpt}</span></span>
-                  <ui-image-view image="chevron.right" point-size="12" aria-hidden="true"></ui-image-view>
-                </a></li>
-              {/each}
-            </ul>
+            {@render links(backlinks, 'arrow_turn_down_right')}
           {:else}
             <p class="meta">No other note links here yet.</p>
           {/if}
