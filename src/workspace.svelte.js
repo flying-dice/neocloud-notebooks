@@ -140,15 +140,30 @@ export function relatedNotes(note) {
   return state.notes.filter(candidate => candidate.id !== note.id && links.has(fold(candidate.title)));
 }
 
+// A line as the card's rows read it: tags only in the row's meta line, links by their shown text.
+function readable(line) {
+  return line.split(/(\[\[[^\]]*\]\]|`[^`]*`)/)
+    .map((part, index) => index % 2 ? part : part.replace(/(?<![\p{L}\p{N}#/])#([\p{L}\p{N}_/-]+)/gu,
+      (tag, name) => /^\d+$/.test(name) ? tag : ''))
+    .join('')
+    .replace(/\[\[([^#|\]]+)(?:#[^|\]]*)?(?:\|([^\]]+))?\]\]/g, (_, title, label) => label || title)
+    .replace(/\s+([.,;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+}
+
 function backlinkExcerpt(candidate, target) {
   const line = proseLines(candidate.body).find(line =>
     metadata(line).links.some(title => fold(title) === fold(target)));
-  return line?.replace(/\[\[([^#|\]]+)(?:#[^|\]]*)?(?:\|([^\]]+))?\]\]/g, (_, title, label) => label || title).trim();
+  return line && readable(line);
 }
 
+// The list preview: the first sentence of the first line that is not a heading (the card's "A checklist for the small,
+// quiet release."), without list marks, emphasis or tags.
 function short(body) {
-  const lines = body.split('\n').map(line => line.trim()).filter(Boolean);
-  return (lines.find(line => !line.startsWith('# ')) || lines[0] || '').replace(/[*_~`]/g, '').slice(0, 160);
+  const lines = proseLines(body).map(line => line.trim()).filter(Boolean);
+  const line = (lines.find(line => !/^#{1,6}\s/.test(line)) || lines[0] || '')
+    .replace(/^#{1,6}\s+|^(?:[-+*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|^>\s*/, '');
+  const text = readable(line).replace(/[*_~`]|==/g, '');
+  return (text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text).slice(0, 160);
 }
 export function searchExcerpt(note, query) {
   const term = fold(query);
@@ -480,12 +495,18 @@ function formSheet({ title, message, label, value = '', maxLength, submit, dange
   };
 }
 
-function notebookMenu() {
-  const entries = state.notebooks.map(item => ({
-    label: (state.notebook === item.id ? '✓ ' : '') + item.name,
-    run: () => { sheet.close(); switchLibrary(item.id).catch(error); },
-  }));
-  entries.push({
+// Find a note, Go to Note and Today's Note: the list's More menu, and from 900 up (where the iPad card's list bar has
+// only New Note) the Notebooks pane's More menu.
+function notesActions() {
+  return [
+    { label: 'Find a note', async run() { sheet.close(); state.searchVisible = true; await tick(); findElement('#search')?.focus(); } },
+    { label: 'Go to Note', run: gotoNote },
+    { label: 'Today’s Note', run: () => { sheet.close(); makeNote(localDate(), true).catch(error); } },
+  ];
+}
+
+function newNotebook() {
+  return {
     label: 'New Notebook',
     run: () => formSheet({
       title: 'New Notebook', message: 'Name the notebook', label: 'Notebook name', maxLength: 60, submit: 'Create',
@@ -494,7 +515,15 @@ function notebookMenu() {
         await switchLibrary(made.id);
       },
     }),
-  });
+  };
+}
+
+function notebookMenu() {
+  const entries = state.notebooks.map(item => ({
+    label: (state.notebook === item.id ? '✓ ' : '') + item.name,
+    run: () => { sheet.close(); switchLibrary(item.id).catch(error); },
+  }));
+  entries.push(newNotebook());
   if (state.notebooks.length > 1) entries.push({
     label: 'Delete Notebook', danger: true,
     run: () => formSheet({
@@ -508,9 +537,21 @@ function notebookMenu() {
   actionMenu('Notebooks', entries);
 }
 
+async function toggleBookmark() {
+  const note = current();
+  if (note && await canLeave()) {
+    syncRow(await api(`notes/${note.id}/bookmark`, 'PATCH', { bookmarked: !current().bookmarked }));
+  }
+}
+
 function noteMenu() {
   const note = current();
   if (!note) return;
+  // The iPad card's Note bar draws only More: Bookmark is in it there (the iPhone card keeps the star in the bar).
+  const bookmark = state.compact ? [] : [{
+    label: note.bookmarked ? 'Remove Bookmark' : 'Bookmark',
+    run: () => { sheet.close(); toggleBookmark().catch(error); },
+  }];
   actionMenu('Note actions', [
     {
       label: 'Rename',
@@ -524,6 +565,7 @@ function noteMenu() {
         },
       }),
     },
+    ...bookmark,
     {
       label: 'Delete', danger: true,
       run: () => formSheet({
@@ -591,15 +633,11 @@ function gotoNote() {
 
 async function activate(control) {
   try {
-    const note = current();
     switch (control.dataset.action) {
       case 'sidebar': showLibrary(!state.libraryOpen); break;
       case 'notebook-menu': notebookMenu(); break;
-      case 'list-menu': actionMenu('Notes actions', [
-        { label: 'Find a note', async run() { sheet.close(); state.searchVisible = true; await tick(); findElement('#search')?.focus(); } },
-        { label: 'Go to Note', run: gotoNote },
-        { label: 'Today’s Note', run: () => { sheet.close(); makeNote(localDate(), true).catch(error); } },
-      ]); break;
+      case 'list-menu': actionMenu('Notes actions', notesActions()); break;
+      case 'library-menu': actionMenu('Notebooks', [...notesActions(), newNotebook()]); break;
       case 'note-menu': noteMenu(); break;
       case 'reload': await refresh(); break;
       case 'compose': await makeNote(); break;
@@ -629,12 +667,7 @@ async function activate(control) {
           findElement('#list-title').focus();
         }
         break;
-      case 'bookmark':
-        if (note && await canLeave()) {
-          const saved = await api(`notes/${note.id}/bookmark`, 'PATCH', { bookmarked: !current().bookmarked });
-          syncRow(saved);
-        }
-        break;
+      case 'bookmark': await toggleBookmark(); break;
       case 'theirs':
         if (current()) { state.draft = current().body; state.conflict = null; state.savingError = false; state.error = ''; }
         break;

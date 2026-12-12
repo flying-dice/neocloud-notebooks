@@ -66,14 +66,26 @@ class BrowserChecks(unittest.TestCase):
         return self.detail.get_by_role("heading", name=title, exact=True)
 
     def list_menu(self, name):
-        self.page.get_by_test_id("list-actions").tap()
+        # From 900 up the iPad card's list bar has only New Note: the notes actions are in the Notebooks pane's More.
+        actions = self.page.get_by_test_id("list-actions")
+        (actions if actions.is_visible() else self.page.get_by_test_id("library-actions")).tap()
         self.control(name, self.page.get_by_test_id("dialog")).tap()
 
     def reveal_search(self):
-        # From 900 up the window uses the iPad card's composition: search opens from the list menu.
+        # From 700 up the window uses the iPad card's list, which has no search field: search opens from Find a note.
         if not self.search.is_visible():
             self.list_menu("Find a note")
         expect(self.search).to_be_visible()
+
+    def toggle_bookmark(self, name="Bookmark"):
+        # The iPhone card's star is in the Note bar; the iPad card's Note bar has only More, which holds Bookmark.
+        star = self.page.get_by_test_id("bookmark")
+        if star.is_visible():
+            expect(star).to_have_accessible_name(name)
+            star.tap()
+        else:
+            self.page.get_by_test_id("note-actions").tap()
+            self.control(name, self.page.get_by_test_id("dialog")).tap()
 
     def open_today(self):
         # The iPad composition keeps Today's Note in the list menu rather than the Library.
@@ -127,10 +139,12 @@ class BrowserChecks(unittest.TestCase):
                 with self.subTest(width=width, theme=theme):
                     self.open(width, height, theme, slashless=True)
                     for tag in ("ui-window", "ui-navigation-bar", "ui-button", "ui-search-text-field"):
-                        expect(self.page.locator(tag).first).to_be_attached()
+                        if tag != "ui-search-text-field" or width < 700:
+                            expect(self.page.locator(tag).first).to_be_attached()
                         self.assertTrue(self.page.evaluate("tag => !!customElements.get(tag)", tag))
-                    if width >= 900:
+                    if width >= 700:
                         expect(self.search).to_be_hidden()
+                        expect(self.page.get_by_test_id("bookmark")).to_have_count(0)
                         self.list_menu("Find a note")
                         expect(self.search).to_be_focused()
                     search = self.search.bounding_box()
@@ -140,7 +154,8 @@ class BrowserChecks(unittest.TestCase):
                     self.assertLess(field["y"] + field["height"], summary["y"])
                     bar = self.notes.locator("ui-navigation-bar").bounding_box()
                     title = self.notes.get_by_role("heading", name="All Notes", exact=True).bounding_box()
-                    menu = self.page.get_by_test_id("list-actions").bounding_box()
+                    menu = self.page.get_by_test_id("new-note").bounding_box()
+                    expect(self.page.get_by_test_id("list-actions")).to_have_count(0 if width >= 900 else 1)
                     self.assertLessEqual(title["x"] + title["width"], menu["x"] + 1)
                     self.assertAlmostEqual(title["y"] + title["height"] / 2, bar["y"] + bar["height"] / 2, delta=2)
                     row = self.row("Launch plan")
@@ -154,12 +169,9 @@ class BrowserChecks(unittest.TestCase):
                     if width >= 900:
                         expect(self.library).to_be_visible()
                         self.assertLess(self.library.bounding_box()["x"], self.notes.bounding_box()["x"])
-                        if (width, height) == (1032, 1376):
-                            self.assertAlmostEqual(self.notes.bounding_box()["x"], 205.5, delta=1)
-                            self.assertAlmostEqual(self.detail.bounding_box()["x"], 471, delta=1)
-                        elif (width, height) == (1000, 660):
-                            self.assertAlmostEqual(self.notes.bounding_box()["x"], 280.5, delta=1)
-                            self.assertAlmostEqual(self.detail.bounding_box()["x"], 621, delta=1)
+                        # The card's dividers at 205 and 471 of 1032, scaled with the window.
+                        self.assertAlmostEqual(self.notes.bounding_box()["x"], width * 205 / 1032, delta=1)
+                        self.assertAlmostEqual(self.detail.bounding_box()["x"], width * 471 / 1032, delta=1)
                     if width >= 700:
                         expect(row).to_be_visible()
                         self.assertLess(self.notes.bounding_box()["x"], self.detail.bounding_box()["x"])
@@ -228,14 +240,18 @@ class BrowserChecks(unittest.TestCase):
         expect(self.row("Launch plan")).to_have_attribute("aria-current", "false")
 
     def test_compact_note_link_opens_reader_and_forms_fit(self):
-        self.page.set_viewport_size({"width": 393, "height": 852})
-        self.page.goto(self.url + "/?note=1")
-        expect(self.heading("Launch plan")).to_be_visible()
-        expect(self.library).to_be_hidden()
         title = self.page.get_by_test_id("reader-compact-title")
-        expect(title).to_have_text("Notebooks")
-        bounds = title.bounding_box()
-        self.assertAlmostEqual(bounds["x"] + bounds["width"] / 2, 393 / 2, delta=1)
+        # The iPhone card's centred title stays centred at 360, between Back and the Bookmark and More capsule.
+        for width in (360, 393):
+            self.page.set_viewport_size({"width": width, "height": 852})
+            self.page.goto(self.url + "/?note=1")
+            expect(self.heading("Launch plan")).to_be_visible()
+            expect(self.library).to_be_hidden()
+            expect(title).to_have_text("Notebooks")
+            self.page.evaluate("document.fonts.ready")
+            bounds = title.bounding_box()
+            self.assertAlmostEqual(bounds["x"] + bounds["width"] / 2, width / 2, delta=1)
+        expect(self.page.get_by_test_id("bookmark")).to_have_accessible_name("Remove Bookmark")
         self.assertEqual(self.page.get_by_test_id("note-back").get_attribute("title"), None)
         self.page.get_by_test_id("note-actions").tap()
         self.page.get_by_role("button", name="Rename", exact=True).tap()
@@ -288,6 +304,9 @@ class BrowserChecks(unittest.TestCase):
         self.control("the timeline", self.detail).tap()
         expect(self.heading("Milestones")).to_be_visible()
         backlinks = self.detail.get_by_role("heading", name="Linked from").locator("..")
+        # As on the card, previews and excerpts leave tags to the meta line; a preview is the first sentence.
+        expect(backlinks.get_by_text("Review the timeline and New idea.", exact=True)).to_be_visible()
+        expect(self.row("Milestones").locator(".ui-list-subtitle")).to_have_text("Confirm the shipment date.")
         backlinks.get_by_role("link", name=re.compile("^Launch plan")).tap()
         expect(self.heading("Launch plan")).to_be_visible()
         self.control("work", self.library).tap()
@@ -312,6 +331,7 @@ class BrowserChecks(unittest.TestCase):
         expect(self.draft).to_have_value("")
 
     def test_render_highlight_and_completed_task_label(self):
+        # A done task reads plain, as on the card (decision of 12 December: a function the card does not draw).
         self.workspace.notes[1]["body"] = (
             "Keep the scope small. ==No **new** features after freeze.== `==unchanged==`\n\n"
             "- [x] Draft the announcement\n  - [ ] Check the date\n"
@@ -326,7 +346,7 @@ class BrowserChecks(unittest.TestCase):
             "label => getComputedStyle(label).textDecorationLine")
         nested = article.get_by_text("Check the date", exact=True).evaluate(
             "label => getComputedStyle(label).textDecorationLine")
-        self.assertEqual(decoration, "line-through")
+        self.assertEqual(decoration, "none")
         self.assertEqual(nested, "none")
 
     def test_search_empty_matches_prototype_placement(self):
@@ -412,10 +432,13 @@ class BrowserChecks(unittest.TestCase):
         self.row("Milestones").tap()
         with self.page.expect_response(lambda r: r.request.method == "PATCH" and r.ok
                                        and r.url.endswith("/bookmark")):
-            self.page.get_by_test_id("bookmark").tap()
+            self.toggle_bookmark()
         self.control("Bookmarked", self.library).tap()
         expect(self.row("Milestones")).to_be_visible()
         expect(self.row(LONG_TITLE)).to_have_count(0)
+        self.page.get_by_test_id("note-actions").tap()
+        expect(self.control("Remove Bookmark", self.page.get_by_test_id("dialog"))).to_be_visible()
+        self.page.keyboard.press("Escape")
 
     def test_today_opens_one_note_for_the_local_date(self):
         self.open()

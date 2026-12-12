@@ -38,14 +38,14 @@
 {/snippet}
 
 <section class="ui-workspace-detail ui-workspace-detail--plain ui-workspace-pane" aria-label="Note" data-testid="note-pane" inert={state.libraryOpen}>
-  <ui-navigation-bar class="reader-bar" appearance="transparent">
+  <!-- The iPhone card centres Notebooks between Back and its capsule; the iPad card puts Note at the leading edge. -->
+  <ui-navigation-bar class="reader-bar" appearance="transparent" title-layout={state.compact ? 'centered' : 'between-items'}>
     <ui-button slot="leading" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-detail-back" configuration="plain"
       image="chevron.backward" data-action="back" aria-label={showingGraph ? 'Notebooks' : 'Notes list'} data-testid="note-back"></ui-button>
     {#if showingGraph}
       <h2 slot="title-view" id="detail-title" tabindex="-1">Graph</h2>
     {:else if note}
-      <h2 slot="leading" class="reader-tablet-title">Note</h2>
-      <h2 slot="title-view" class="reader-compact-title" data-testid="reader-compact-title">Notebooks</h2>
+      <h2 slot="title-view" data-testid="reader-compact-title">{state.compact ? 'Notebooks' : 'Note'}</h2>
       {#if state.compact}
         <!-- The iPhone card: Bookmark and More together in one round glass capsule. -->
         <div slot="trailing" class="ui-toolbar-capsule ui-toolbar-icon--glass reader-actions">
@@ -56,11 +56,9 @@
             data-action="note-menu" aria-label="Note actions" aria-haspopup="dialog" data-testid="note-actions"></ui-button>
         </div>
       {:else}
+        <!-- The iPad card's Note bar: More only, with Bookmark in it. -->
         <ui-button slot="trailing" configuration="plain" image="ellipsis.circle"
           data-action="note-menu" aria-label="Note actions" aria-haspopup="dialog" data-testid="note-actions"></ui-button>
-        <ui-button slot="trailing" configuration="plain" image={note.bookmarked ? 'bookmark.fill' : 'bookmark'}
-          data-action="bookmark" aria-pressed={note.bookmarked} aria-label={note.bookmarked ? 'Remove Bookmark' : 'Bookmark'}
-          data-testid="bookmark"></ui-button>
       {/if}
     {/if}
   </ui-navigation-bar>

@@ -1,15 +1,14 @@
 /* What the approved Notebooks card has of its own (neocloud-apps/design/2026-12-03-migration-review/04-notebooks.png),
    measured at 1032 and on the iPhone. The accent is the window's tint-color (App.svelte); the rest is the kit's, set
-   through its hooks. */
+   through its hooks, with its separators. */
 
-/* The card's dividers at 205 and 470 on an iPad (portrait from 900), the reviewed 280/621 in a 1000 landscape window;
-   its #c6c6c8 hairlines; 17 pt sidebar rows, 17/22 section titles and note titles, 34 pt tiles, rounded-square task
-   boxes and 25 pt reading leading; the reviewed 16 pt bar edges with touching bar items */
+/* The card's dividers at 205 and 471 of 1032, scaled with the window (the 12 December pane-width decision); beside the
+   overlay Library the list keeps the card's list-to-note proportion (266 : 561). 17 pt sidebar rows, 17/22 section titles
+   and note titles, 34 pt tiles, rounded-square task boxes and 25 pt reading leading; 16 pt bar edges with touching items */
 .ui-workspace {
-  --ui-workspace-primary-width: calc(clamp(200px, 28.6vw, 280px) + .5px);
-  --ui-workspace-list-width: calc(clamp(280px, 34vw, 340px) + .5px);
-  --ui-workspace-separator: light-dark(#c6c6c8, #3a3a44);
-  --ui-list-separator: light-dark(#c6c6c8, #3a3a44);
+  --ui-workspace-primary-width: calc(100vw * 205 / 1032);
+  --ui-workspace-list-width: calc(100vw * 266 / 1032);
+  --ui-workspace-medium-list-width: calc(100vw * 266 / 827);
   --ui-list-sidebar-font-size: 17px;
   --ui-section-header-font-size: 17px;
   --ui-section-header-line-height: 22px;
@@ -23,21 +22,9 @@
   --ui-m-navigation-bar-inter-item-spacing: 0px;
   --page-inset: 32px;
 }
-@media (width >= 900px) and (aspect-ratio < 1) {
-  .ui-workspace { --ui-workspace-primary-width: clamp(180px, 19.9vw, 240px); --ui-workspace-list-width: clamp(240px, 25.75vw, 335px); }
-}
-
-/* Bar titles: the iPad card's Notebooks and Note at the leading edge from 900 up, the iPhone's centred Notebooks */
-.library-tablet-title, .library-tablet-menu, .reader-tablet-title, .reader-compact-title { display: none; }
-@media (width < 700px) {
-  .reader-compact-title { display: block; }
-}
-@media (width >= 900px) {
-  .ui-workspace { --ui-navigation-bar-title-alignment: start; }
-  .library-tablet-title, .reader-tablet-title { display: block; font: var(--fleet-font-headline); }
-  .library-tablet-menu { display: inline-flex; }
-  .library-large-title, .library-section-heading, .tablet-library-only-action, .notebook-count,
-  .search-field:not(.search-revealed) { display: none; }
+/* The iPad card's 60 pt bars with their pane titles at the leading edge; the phone keeps the kit's centred 50 */
+@media (width >= 700px) {
+  .ui-workspace { --ui-title-bar-height: 60px; --ui-navigation-bar-title-alignment: start; }
 }
 
 /* The iPad card's hairlines under the list's count and the reader's bar */
@@ -45,23 +32,21 @@
   .list-summary, .reader-bar { border-block-end: 1px solid var(--ui-workspace-separator); }
 }
 
-/* Library: the notebook 3 under the bar over a hairline, 13 above the rows; rows 12 in and 10 apart, their glyphs
+/* Library: the notebook right under the bar over a hairline, 13 above the rows; rows 12 in and 10 apart, their glyphs
    and text 8 into the row; headings 12 in, 19 under the rows above */
 .library {
-  display: flex; flex-direction: column; padding: 3px 12px 12px;
+  display: flex; flex-direction: column; padding: 0 12px 12px;
   --ui-list-sidebar-row-padding: 7px 8px; --ui-section-header-inset: 12px;
 }
 .library .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .library .ui-section-header { margin-block: 19px 9px; }
 .notebook-picker { margin-block-end: 13px; border-block-end: 1px solid var(--ui-list-separator); --ui-icon-tile-size: 36px; }
 
-/* List: search 16 in; the count in Subheadline under the title (8 into the bar while search is hidden); rows 10 in
-   and 10 under the hairline, 4 apart; the bookmark at the title's trailing edge */
+/* List: search 16 in; the count in Subheadline, right under the title when there is no search field above it; rows
+   10 in and 10 under the hairline, 4 apart; the bookmark at the title's trailing edge */
 .search-field { display: flex; margin: 0 16px 8px; }
 .list-summary { padding: 0 16px 13px; font: var(--fleet-font-subheadline); }
-@media (width >= 900px) {
-  .search-field:not(.search-revealed) + .list-summary { margin-block-start: -8px; }
-}
+.notes-toolbar + .list-summary { margin-block-start: -11px; }
 .notes { padding: 10px 10px 24px; }
 .notes .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .bookmark-mark { margin-inline-start: auto; }
@@ -69,23 +54,20 @@
 /* An empty, failed or searched-out pane centres its state (the prototype's placement) */
 .ui-workspace-scroll:has(> ui-content-unavailable-view) { display: grid; place-items: center; padding-block: 0; }
 
-/* Reader: Read/Write 20 under the bar (27 on the phone), the page 32 in (20 on the phone) */
+/* Reader: Read/Write 16 under the bar (24 on the phone), the page 32 in (20 on the phone) */
+.reader-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px var(--page-inset) 0; }
 @media (width < 700px) {
   .ui-workspace-detail { --page-inset: 20px; }
-  .reader-controls { padding-block-start: 27px; }
+  .reader-controls { padding-block-start: 24px; }
 }
-.reader-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px var(--page-inset) 0; }
 .mode { display: flex; }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 20px var(--page-inset) 32px; }
 
-/* The note's title in Large Title; the date 7 under it, its tags 9 under that and the text 20 under them */
+/* The note's title in Large Title; the date 7 under it in Subheadline, its tags 9 under that and the text 20 under them */
 .page-title { font: var(--fleet-font-large-title); overflow-wrap: anywhere; }
 .changed { margin-block-start: 7px; font: var(--fleet-font-subheadline); }
 .tags { margin-block-start: 9px; }
 .note-text { margin-block-start: 20px; }
-
-/* A done task reads struck through (the Notebooks browser acceptance of story 015) */
-.ui-list-check:has(input:checked) + .markdown-task-text { text-decoration: line-through; }
 
 /* A link to a note not written yet is dotted (decision 003) */
 .missing-link { text-decoration-style: dotted; }
@@ -95,7 +77,8 @@
 .linked + .linked { padding-block-start: 20px; border-block-start: 1px solid var(--ui-list-separator); }
 .linked-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
-/* Write: the title (two lines at most) over the Markdown source in mono, filling the pane, and its status line */
+/* Write (the prototype; the card shows Read): the title cut at two lines over the Markdown source in mono, filling the
+   pane, and its status line */
 .note-detail.writing { display: flex; flex-direction: column; overflow: hidden; }
 .write-title {
   padding: 20px var(--page-inset) 8px; overflow: hidden;
@@ -107,14 +90,14 @@
 /* Go to Note: its matches 8 under the field */
 .goto-results { margin-block: 8px; }
 
-/* Graph: the notes as dots on a 1000 x 650 field with their links as lines, each a 44 pt target under its label,
-   drawn in the kit's colours */
+/* Graph (the prototype; not on the card): notes as dots in the accent on a 1000 x 650 field, links as hairlines in the
+   tertiary label colour, each dot a 44 pt target under its label */
 .graph-network { position: relative; aspect-ratio: 1000 / 650; min-height: 272px; margin: 12px 0; overflow: hidden; }
 .graph-network svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.graph-network line { stroke: var(--ui-list-secondary); opacity: .45; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.graph-network line { stroke: var(--ui-list-tertiary); vector-effect: non-scaling-stroke; }
 .graph-node {
   position: absolute; left: var(--node-left); top: var(--node-top); transform: translate(-50%, -7px);
-  display: grid; justify-items: center; align-content: start; width: 94px; min-height: 44px; padding: 0 1px; border: 0; background: none;
+  display: grid; justify-items: center; align-content: start; width: 94px; min-height: 44px; padding: 0; border: 0; background: none;
 }
 .graph-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ui-tint); }
 .open-node .graph-dot { outline: 2px solid var(--ui-tint); outline-offset: 3px; }

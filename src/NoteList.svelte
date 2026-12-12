@@ -22,12 +22,17 @@
     {#if state.ready}
       <ui-button slot="trailing" configuration="plain" image="square.and.pencil"
         data-action="compose" aria-label="New Note" data-testid="new-note"></ui-button>
-      <ui-button slot="trailing" configuration="plain" image="ellipsis.circle"
-        data-action="list-menu" aria-label="Notes actions" aria-haspopup="dialog" data-testid="list-actions"></ui-button>
+      {#if !state.wide}
+        <!-- From 900 up the iPad card's list bar has only New Note: these actions are in the Notebooks pane's More. -->
+        <ui-button slot="trailing" configuration="plain" image="ellipsis.circle"
+          data-action="list-menu" aria-label="Notes actions" aria-haspopup="dialog" data-testid="list-actions"></ui-button>
+      {/if}
     {/if}
   </ui-navigation-bar>
-  {#if state.ready && state.notes.length}
-    <ui-search-text-field id="search" class="search-field" class:search-revealed={state.searchVisible || !!query} placeholder="Search" maxlength="200" appearance="grouped" clear-button-mode="always"
+  <!-- On the iPad card the count sits under the list's title and there is no search field: from 700 up search opens
+       from Find a note. -->
+  {#if state.ready && state.notes.length && (state.compact || state.searchVisible || query)}
+    <ui-search-text-field id="search" class="search-field" placeholder="Search" maxlength="200" appearance="grouped"
       accessibility-label="Find a note" text={state.search}
       oneditingChanged={event => { state.search = event.detail.text; }}></ui-search-text-field>
   {/if}
