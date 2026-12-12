@@ -50,7 +50,8 @@
       </div>
     {:else if state.ready}
       {#if !state.wide}<h3 class="ui-section-header">Notebook</h3>{/if}
-      <button class="ui-list-row notebook-picker" type="button" data-action="notebook-menu"
+      <!-- The Library's head ends in the card's hairline under the notebook -->
+      <button class="ui-list-row notebook-picker ui-workspace-pane-header ui-workspace-pane-header--always" type="button" data-action="notebook-menu"
         aria-haspopup="dialog" data-testid="notebook-actions" aria-label={active?.name ?? 'Choose Notebook'}>
         <ui-icon-tile image="book.closed.fill"></ui-icon-tile>
         <span class="ui-list-content">

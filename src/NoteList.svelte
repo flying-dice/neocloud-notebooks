@@ -6,12 +6,13 @@
   const query = $derived(state.search.trim());
   const notebookName = $derived(notebook()?.name ?? 'Notebook');
   const searchShown = $derived(state.ready && state.notes.length && (state.compact || state.searchVisible || query));
-  // A dated note (Today’s Note, or a title such as “3 Dec 2026”) shows a calendar.
+  // A dated note (Today’s Note, or a title such as “3 Dec 2026”) shows a calendar (story 001).
   const dated = title => /^(\d{4}-\d\d-\d\d|\d{1,2} \p{L}{3,9} \d{4})$/u.test(title);
-  // The card's pale tiles take the note's first tag's tone (#launch the accent, #research blue, #design purple); an
-  // untagged note takes the accent.
-  const tones = ['green', 'orange', 'tint', 'blue', 'purple'];
-  const tone = tag => tag ? tones[Array.from(tag).reduce((sum, char) => (sum * 31 + char.codePointAt(0)) % 10007, 0) % tones.length] : 'tint';
+  // The card's pale tiles take the note's first tag's tone and glyph (#launch the accent and a filled card, #research
+  // blue and a quote, #design purple and layered squares); an untagged note takes the accent's.
+  const tiles = [['green', 'text.page.fill'], ['orange', 'richtext.page.fill'], ['tint', 'note.card'],
+    ['blue', 'note.quote'], ['purple', 'square.3.layers.3d.top.filled']];
+  const tile = tag => tag ? tiles[Array.from(tag).reduce((sum, char) => (sum * 31 + char.codePointAt(0)) % 10007, 0) % tiles.length] : tiles[2];
 </script>
 
 <section class="ui-workspace-list ui-workspace-list--plain ui-workspace-pane" aria-labelledby="list-title" data-testid="notes-pane" inert={state.libraryOpen}>
@@ -54,10 +55,11 @@
           {@const tags = metadata(note.body).tags}
           {@const excerpt = searchExcerpt(note, query)}
           {@const selected = !state.compact && note.id === state.note}
+          {@const [tone, glyph] = tile(tags[0])}
           <li>
             <a href="#note" class="ui-list-row ui-list-row--media" aria-current={selected}
               data-testid="note-row" data-action="note" data-id={note.id}>
-              <ui-icon-tile image={dated(note.title) ? 'calendar' : 'doc.text'} data-tone={tone(tags[0])}></ui-icon-tile>
+              <ui-icon-tile image={dated(note.title) ? 'note.daily' : glyph} data-tone={tone}></ui-icon-tile>
               <span class="ui-list-content">
                 <span class="ui-list-headline">
                   <span class="ui-list-title">{note.title}</span>

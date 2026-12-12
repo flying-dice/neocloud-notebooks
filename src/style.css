@@ -3,8 +3,9 @@
    through its hooks, with its separators. */
 
 /* The card's dividers at 205 and 471 of 1032, scaled with the window (the 12 December pane-width decision); beside the
-   overlay Library the list keeps the card's list-to-note proportion (266 : 561). 17 pt sidebar rows, 17/22 section titles
-   and note titles, 34 pt tiles, rounded-square task boxes and 25 pt reading leading; 16 pt bar edges with touching items */
+   overlay Library the list keeps the card's list-to-note proportion (266 : 561). 17 pt sidebar rows, 17/22 section titles,
+   the note list's 15/20 titles over Footnote 13/18 previews (a 98 pt pitch), 34 pt tiles, rounded-square task boxes and
+   25 pt reading leading; 16 pt bar edges with touching items */
 .ui-workspace {
   --ui-workspace-primary-width: calc(100vw * 205 / 1032);
   --ui-workspace-list-width: calc(100vw * 266 / 1032);
@@ -12,8 +13,6 @@
   --ui-list-sidebar-font-size: 17px;
   --ui-section-header-font-size: 17px;
   --ui-section-header-line-height: 22px;
-  --ui-list-plain-font-size: 17px;
-  --ui-list-plain-line-height: 22px;
   --ui-list-media-row-padding: 8px 10px;
   --ui-icon-tile-size: 34px;
   --ui-list-check-radius: 4px;
@@ -27,26 +26,27 @@
   .ui-workspace { --ui-title-bar-height: 60px; --ui-navigation-bar-title-alignment: start; }
 }
 
-/* Library: the notebook right under the bar over a hairline, 13 above the rows; rows 12 in and 10 apart, their glyphs
-   and text 8 into the row; headings 12 in, 19 under the rows above */
+/* Library: the notebook right under the bar over its hairline (the Kit's pane head), 13 above the rows; rows 12 in and
+   10 apart, their glyphs and text 8 into the row; headings 12 in, 19 under the rows above */
 .library {
   display: flex; flex-direction: column; padding: 0 12px 12px;
   --ui-list-sidebar-row-padding: 7px 8px; --ui-section-header-inset: 12px;
 }
 .library .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .library .ui-section-header { margin-block: 19px 9px; }
-.notebook-picker { margin-block-end: 13px; border-block-end: 1px solid var(--ui-list-separator); --ui-icon-tile-size: 36px; }
+.notebook-picker { margin-block-end: 13px; --ui-icon-tile-size: 36px; }
 
 /* List: search and the count (the Kit's list header), the count 13 over the hairline and right under the title when
    there is no search field above it; rows 10 in and 10 under the hairline, 4 apart; the bookmark at the title's
    trailing edge */
 .ui-workspace-list { --ui-list-header-padding: 0 16px 13px; }
 .notes-toolbar + .ui-list-header:not(:has(ui-search-text-field)) { margin-block-start: -11px; }
-.notes { padding: 10px 10px 24px; }
+.notes { padding: 10px 10px 24px; --ui-list-subtitle-font-size: 13px; --ui-list-subtitle-line-height: 18px; }
 .notes .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .bookmark-mark { margin-inline-start: auto; }
 
-/* An empty, failed or searched-out pane centres its state (the prototype's placement) */
+/* An empty, failed or searched-out pane centres its state (the prototype's placement; the Kit has no centred placement
+   for ui-content-unavailable-view) */
 .ui-workspace-scroll:has(> ui-content-unavailable-view) { display: grid; place-items: center; padding-block: 0; }
 
 /* Reader: Read/Write 16 under the bar (24 on the phone), the page 32 in (20 on the phone) */
@@ -58,42 +58,44 @@
 .mode { display: flex; }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 20px var(--page-inset) 32px; }
 
-/* The note's title in Large Title; the date 7 under it in Subheadline, its tags 9 under that and the text 20 under them */
+/* The note's title in Large Title; the date 7 under it in Subheadline, its tags 9 under that and the text 20 under them
+   (type tokens: the Kit has no reading-title recipe) */
 .page-title { font: var(--fleet-font-large-title); overflow-wrap: anywhere; }
 .changed { margin-block-start: 7px; font: var(--fleet-font-subheadline); }
 .tags { margin-block-start: 9px; }
 .note-text { margin-block-start: 20px; }
+/* The card's checklist rows 53 apart (the Kit's 44 pt task rows sit 2 apart) */
+.note-text li:has(> .ui-list-check, > p > .ui-list-check) + li { margin-block-start: 9px; }
 
-/* A link to a note not written yet is dotted (decision 003) */
+/* A link to a note not written yet is drawn fainter (the Kit's secondary label) and dotted (story 004, decision 003) */
 .missing-link { text-decoration-style: dotted; }
 
-/* Related note and Linked from 20 under the text, a hairline 20 between them, their cards 8 apart */
-.linked { margin-block-start: 20px; }
-.linked + .linked { padding-block-start: 20px; border-block-start: 1px solid var(--ui-list-separator); }
+/* Related note and Linked from 20 under the text, the Kit's hairline 20 between them, their cards 8 apart: one-line
+   Related cards 44 tall and two-line Linked from cards 60, their glyphs centred 22 in and the titles 46 in, on the
+   card's 10 pt corners */
+.linked { margin-block-start: 20px; --ui-list-inset-grouped-row-padding: 11.5px 13px 11.5px 10px; --ui-list-island-radius: 10px; }
+.related { padding-block-end: 20px; }
 .linked-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
-/* Write (the prototype; the card shows Read): the title cut at two lines over the Markdown source in mono, filling the
-   pane, and its status line */
+/* Write (the prototype; the card shows Read): the title cut at two lines (the Kit's subtitle clamp) over the Markdown
+   source in mono (.ui-editor--mono), filling the pane, and its status line */
 .note-detail.writing { display: flex; flex-direction: column; overflow: hidden; }
-.write-title {
-  padding: 20px var(--page-inset) 8px; overflow: hidden;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-}
-.draft { flex: 1; min-height: 0; padding: 12px var(--page-inset); font: var(--fleet-font-mono); }
+.write-title { margin-block-start: 0; padding: 20px var(--page-inset) 8px; --ui-list-subtitle-lines: 2; }
+.draft { flex: 1; min-height: 0; padding: 12px var(--page-inset); }
 .editor-status { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; padding-inline: var(--page-inset); }
 
 /* Go to Note: its matches 8 under the field */
 .goto-results { margin-block: 8px; }
 
-/* Graph (the prototype; not on the card): notes as dots in the accent on a 1000 x 650 field, links as hairlines in the
-   tertiary label colour, each dot a 44 pt target under its label */
+/* Graph (the prototype; not on the card, and no Kit recipe): notes as dots in the accent on a 1000 x 650 field, links as
+   hairlines in the tertiary label colour, each dot a 44 pt target under its label; colours from the Fleet tokens */
 .graph-network { position: relative; aspect-ratio: 1000 / 650; min-height: 272px; margin: 12px 0; overflow: hidden; }
 .graph-network svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.graph-network line { stroke: var(--ui-list-tertiary); vector-effect: non-scaling-stroke; }
+.graph-network line { stroke: var(--fleet-label-tertiary); vector-effect: non-scaling-stroke; }
 .graph-node {
   position: absolute; left: var(--node-left); top: var(--node-top); transform: translate(-50%, -7px);
   display: grid; justify-items: center; align-content: start; width: 94px; min-height: 44px; padding: 0; border: 0; background: none;
 }
-.graph-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ui-tint); }
-.open-node .graph-dot { outline: 2px solid var(--ui-tint); outline-offset: 3px; }
+.graph-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ui-tint, var(--fleet-tint)); }
+.open-node .graph-dot { outline: 2px solid var(--ui-tint, var(--fleet-tint)); outline-offset: 3px; }
 .graph-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -22,19 +22,23 @@
   }
 </script>
 
-{#snippet links(items, image)}
-  <ul class="ui-list linked-list">
+<!-- Each linked note is a card of its own: one island row in the Kit's island type (Subheadline titles, a Footnote
+     excerpt), so a one-line Related card and a two-line Linked from card take the card's heights. -->
+{#snippet links(items, image, pointSize)}
+  <div class="linked-list">
     {#each items as { candidate, excerpt } (candidate.id)}
-      <li><a class="ui-list-row ui-list-row--card" href="#note" data-action="note" data-id={candidate.id}>
-        <span class="ui-list-media"><ui-image-view {image} point-size="17" tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
-        <span class="ui-list-content">
-          <span class="ui-list-title ui-list-state" data-tone="tint">{candidate.title}</span>
-          {#if excerpt}<span class="ui-list-caption ui-list-secondary">{excerpt}</span>{/if}
-        </span>
-        <ui-image-view class="ui-list-secondary" image="chevron.forward" point-size="12" tint-color="currentColor" aria-hidden="true"></ui-image-view>
-      </a></li>
+      <ul class="ui-list ui-list--inset-grouped">
+        <li><a class="ui-list-row ui-list-row--card" href="#note" data-action="note" data-id={candidate.id}>
+          <span class="ui-list-media"><ui-image-view {image} point-size={pointSize} tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
+          <span class="ui-list-content">
+            <span class="ui-list-title ui-list-state" data-tone="tint">{candidate.title}</span>
+            {#if excerpt}<span class="ui-list-caption ui-list-secondary">{excerpt}</span>{/if}
+          </span>
+          <ui-image-view class="ui-list-secondary" image="chevron.forward" point-size="12" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+        </a></li>
+      </ul>
     {/each}
-  </ul>
+  </div>
 {/snippet}
 
 <section class="ui-workspace-detail ui-workspace-detail--plain ui-workspace-pane" aria-label="Note" data-testid="note-pane" inert={state.libraryOpen}>
@@ -91,8 +95,8 @@
     {#if showingGraph}
       {@html graph()}
     {:else if writing && (note || state.conflict === 'deleted')}
-      <h1 class="page-title write-title" tabindex="-1">{note?.title ?? 'Note deleted'}</h1>
-      <textarea id="draft" class="ui-editor draft" data-testid="draft" aria-label="Markdown text" placeholder="Write in Markdown. [[Another note]] links to it, #tag tags this one."
+      <h1 class="page-title write-title ui-list-subtitle" tabindex="-1">{note?.title ?? 'Note deleted'}</h1>
+      <textarea id="draft" class="ui-editor ui-editor--mono draft" data-testid="draft" aria-label="Markdown text" placeholder="Write in Markdown. [[Another note]] links to it, #tag tags this one."
         spellcheck="true" value={state.draft} oninput={event => editDraft(event.currentTarget.value)}></textarea>
       <footer class="ui-section-footer editor-status">
         <span aria-live="polite">{state.saveStatus}</span>
@@ -117,15 +121,17 @@
           {/if}
         </article>
         {#if related.length}
-          <section class="ui-section linked" aria-labelledby="related-notes-title" data-testid="related-notes">
+          <!-- The card's hairline between Related note and Linked from, on every width -->
+          <section class="ui-section linked related ui-workspace-pane-header ui-workspace-pane-header--always"
+            aria-labelledby="related-notes-title" data-testid="related-notes">
             <h2 class="ui-section-header" id="related-notes-title">{related.length === 1 ? 'Related note' : 'Related notes'}</h2>
-            {@render links(related, 'link')}
+            {@render links(related, 'link', 17)}
           </section>
         {/if}
         <section class="ui-section linked">
           <h2 class="ui-section-header">Linked from</h2>
           {#if backlinks.length}
-            {@render links(backlinks, 'arrow.turn.down.right')}
+            {@render links(backlinks, 'arrow.turn.down.right', 20)}
           {:else}
             <p class="ui-section-footer">No other note links here yet.</p>
           {/if}
