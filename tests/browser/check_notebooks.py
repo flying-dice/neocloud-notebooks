@@ -65,6 +65,24 @@ class BrowserChecks(unittest.TestCase):
     def heading(self, title):
         return self.detail.get_by_role("heading", name=title, exact=True)
 
+    def list_menu(self, name):
+        self.page.get_by_test_id("list-actions").tap()
+        self.control(name, self.page.get_by_test_id("dialog")).tap()
+
+    def reveal_search(self):
+        # From 900 up the window uses the iPad card's composition: search opens from the list menu.
+        if not self.search.is_visible():
+            self.list_menu("Find a note")
+        expect(self.search).to_be_visible()
+
+    def open_today(self):
+        # The iPad composition keeps Today's Note in the list menu rather than the Library.
+        today = self.control("Today’s Note", self.library)
+        if today.count():
+            today.tap()
+        else:
+            self.list_menu("Today’s Note")
+
     def assert_no_overflow(self):
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),
                              self.page.viewport_size["width"])
@@ -111,10 +129,9 @@ class BrowserChecks(unittest.TestCase):
                     for tag in ("ui-window", "ui-navigation-bar", "ui-button", "ui-search-text-field"):
                         expect(self.page.locator(tag).first).to_be_attached()
                         self.assertTrue(self.page.evaluate("tag => !!customElements.get(tag)", tag))
-                    if (width, height) == (1032, 1376):
+                    if width >= 900:
                         expect(self.search).to_be_hidden()
-                        self.page.get_by_test_id("list-actions").tap()
-                        self.control("Find a note", self.page.get_by_test_id("dialog")).tap()
+                        self.list_menu("Find a note")
                         expect(self.search).to_be_focused()
                     search = self.search.bounding_box()
                     summary = self.notes.locator(".list-summary").bounding_box()
@@ -277,6 +294,7 @@ class BrowserChecks(unittest.TestCase):
         expect(self.row("Milestones")).to_be_visible()
         expect(self.row(LONG_TITLE)).to_have_count(0)
         self.control("All Notes", self.library).tap()
+        self.reveal_search()
         self.search.fill("SHIPMENT")
         expect(self.row("Milestones")).to_be_visible()
         expect(self.row("Launch plan")).to_have_count(0)
@@ -313,6 +331,7 @@ class BrowserChecks(unittest.TestCase):
 
     def test_search_empty_matches_prototype_placement(self):
         self.open(1000, 660)
+        self.reveal_search()
         self.search.fill("zzz")
         self.notes.get_by_role("heading", name="Search", exact=True).wait_for()
         expect(self.notes.get_by_text("No note in “Field Notes” has “zzz” in it.")).to_be_visible()
@@ -400,12 +419,11 @@ class BrowserChecks(unittest.TestCase):
 
     def test_today_opens_one_note_for_the_local_date(self):
         self.open()
-        today = self.control("Today’s Note", self.library)
-        today.tap()
+        self.open_today()
         expect(self.heading("2026-12-03")).to_be_visible()
         expect(self.draft).to_have_value("")
         self.draft.fill("Daily capture")
-        today.tap()
+        self.open_today()
         expect(self.detail.get_by_text("Daily capture", exact=True)).to_be_visible()
         expect(self.row("2026-12-03")).to_have_count(1)
 

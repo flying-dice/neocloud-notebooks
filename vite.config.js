@@ -47,6 +47,8 @@ export default defineConfig({
     outDir: 'app/public',
     emptyOutDir: true,
     target: 'es2022',
+    // Keep light-dark() native so each element resolves Kit tokens in its own color-scheme.
+    cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
     // NeoCloud's app source storage preserves UTF-8 assets. Inline binary font files into the build.
     assetsInlineLimit: file => file.endsWith('.woff2'),
   },

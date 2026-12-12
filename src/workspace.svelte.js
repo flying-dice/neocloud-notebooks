@@ -12,7 +12,7 @@ export const state = $state({
   notebooks: [], notebook: Number(params.get('notebook')) || 0,
   notes: [], note: initialNote, showNote: initialNote !== null,
   mode: 'Read', filter: '', search: '', error: '', draft: '', conflict: null, savingError: false,
-  ready: false, searchVisible: false, compact: compact.matches, libraryOpen: compact.matches && initialNote === null, toast: '', saveStatus: 'Saved',
+  ready: false, searchVisible: false, compact: compact.matches, wide: wide.matches, libraryOpen: compact.matches && initialNote === null, toast: '', saveStatus: 'Saved',
 });
 const marks = { loading: 'Saving…', saved: 'Saved', conflict: 'Changed elsewhere' };
 let pendingSave;
@@ -25,7 +25,6 @@ function tagsIn(text) {
 const esc = string => String(string ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[c]);
-const icon = name => `<ui-image-view image="${name}" point-size="18" aria-hidden="true"></ui-image-view>`;
 const current = () => state.notes.find(note => note.id === state.note);
 const notebook = () => state.notebooks.find(item => item.id === state.notebook);
 
@@ -69,7 +68,7 @@ md.inline.ruler.after('backticks', 'notebook_highlight', (state, silent) => {
 md.inline.ruler.after('backticks', 'wikilink', tokenizeWiki);
 md.renderer.rules.wikilink = (tokens, index) => {
   const { label, target } = tokens[index].meta;
-  return `<a href="#note" class="link ${state.notes.some(note => fold(note.title) === fold(target)) ? '' : 'missing-link'}"
+  return `<a href="#note" class="link ${state.notes.some(note => fold(note.title) === fold(target)) ? '' : 'missing-link ui-list-secondary'}"
      data-action="follow" data-title="${esc(target)}">${esc(label)}</a>`;
 };
 const nativeLink = md.renderer.rules.link_open || ((tokens, index, options, _, renderer) => renderer.renderToken(tokens, index, options));
@@ -305,19 +304,13 @@ function readBody(note, tags) {
       content.append(content.nextSibling);
     }
   }
-  for (const table of template.content.querySelectorAll('table')) {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'table-wrap';
-    table.replaceWith(wrapper);
-    wrapper.append(table);
-  }
   return template.innerHTML;
 }
 
 function graph() {
   const notes = [...state.notes].sort((a, b) => a.id - b.id);
   if (!notes.length) {
-    return '<div class="paper"><h1>Graph</h1><p>A note is a dot and a link is a line. Write and link two notes to get started.</p></div>';
+    return '<div class="page"><h1 class="page-title">Graph</h1><p>A note is a dot and a link is a line. Write and link two notes to get started.</p></div>';
   }
   const width = 1000;
   const height = 650;
@@ -331,7 +324,7 @@ function graph() {
     const x = width / 2 + 358 * distance * Math.cos(angle);
     const y = height / 2 + 252 * distance * Math.sin(angle);
     positions.set(note.id, { x, y });
-    return `<button class="button graph-node ${note.id === state.note ? 'open-node' : ''}" data-testid="graph-node" data-action="note" data-id="${note.id}"
+    return `<button type="button" class="graph-node ${note.id === state.note ? 'open-node' : ''}" data-testid="graph-node" data-action="note" data-id="${note.id}"
       aria-label="Open ${esc(note.title)}" aria-current="${note.id === state.note}" title="${esc(note.title)}"
       style="--node-left:${x/width*100}%;--node-top:${y/height*100}%">
       <span class="graph-dot" aria-hidden="true"></span><span class="graph-label">${esc(note.title)}</span>
@@ -350,8 +343,8 @@ function graph() {
       lines.push(`<line x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}" />`);
     }
   }
-  return `<div class="paper"><h1>Graph</h1><p class="meta">${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${lines.length} ${lines.length === 1 ? 'link' : 'links'}</p>
-    <div class="card graph-network" data-testid="graph" aria-label="Notebook graph">
+  return `<div class="page"><h1 class="page-title">Graph</h1><p class="ui-list-secondary changed">${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${lines.length} ${lines.length === 1 ? 'link' : 'links'}</p>
+    <div class="graph-network" data-testid="graph" aria-label="Notebook graph">
       <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>${graphPoints}
     </div></div>`;
 }
@@ -453,8 +446,8 @@ function formSheet({ title, message, label, value = '', maxLength, submit, dange
     ${label ? `<input aria-label="${esc(label)}" value="${esc(value)}" maxlength="${maxLength}" required data-testid="dialog-input">` : ''}
     <p class="ui-sheet-error" role="alert"></p>
     <div class="ui-sheet-actions">
-      <button type="button" class="button" data-dismiss>Cancel</button>
-      <button type="submit" class="button ${danger ? 'danger' : 'button-fill'}">${esc(submit)}</button>
+      <button type="button" class="ui-action-button" data-dismiss>Cancel</button>
+      <button type="submit" class="ui-action-button ${danger ? 'ui-action-button--danger' : 'ui-action-button--prominent'}">${esc(submit)}</button>
     </div>
   </form>`, label ? 'form' : '');
   const form = sheet.querySelector('form');
@@ -551,8 +544,8 @@ function gotoNote() {
   let candidates = [];
   openSheet('Go to Note', `<div class="ui-sheet-form">
     <input aria-label="Find or make a note" placeholder="Find or make a note" maxlength="120" data-testid="goto-search">
-    <ul class="goto-results"></ul>
-    <button type="button" class="button" data-dismiss>Cancel</button>
+    <div class="ui-sheet-choices goto-results"></div>
+    <button type="button" class="ui-sheet-option" data-dismiss>Cancel</button>
   </div>`, 'top');
   sheet.querySelector('[data-dismiss]').onclick = () => sheet.close();
   const input = sheet.querySelector('input');
@@ -576,9 +569,9 @@ function gotoNote() {
       .filter(note => score(note)).slice(0, 8);
     const create = query && !state.notes.some(note => fold(note.title) === query);
     const list = sheet.querySelector('.goto-results');
-    list.innerHTML = candidates.map(note => `<li><button class="ui-sheet-option" data-id="${note.id}">${esc(note.title)}</button></li>`).join('')
-      + (create ? `<li><button class="ui-sheet-option" data-id="0">Make “${esc(input.value.trim())}”</button></li>` : '')
-      || '<li class="ui-list-row">No notes yet</li>';
+    list.innerHTML = candidates.map(note => `<button type="button" class="ui-sheet-option" data-id="${note.id}">${esc(note.title)}</button>`).join('')
+      + (create ? `<button type="button" class="ui-sheet-option" data-id="0">Make “${esc(input.value.trim())}”</button>` : '')
+      || '<p class="ui-section-footer">No notes yet</p>';
     list.onclick = event => {
       const button = event.target.closest('[data-id]');
       if (!button) return;
@@ -684,6 +677,7 @@ export function start() {
     breakpoints: [compact, wide],
     onChange() {
       state.compact = compact.matches;
+      state.wide = wide.matches;
       state.libraryOpen = false;
     },
     fallback(previousFocus) {

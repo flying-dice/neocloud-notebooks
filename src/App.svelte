@@ -12,13 +12,13 @@
   onMount(start);
 </script>
 
-<ui-window draws-system-chrome="false" tint-color="var(--accent)">
+<ui-window draws-system-chrome="false" tint-color="light-dark(#08745f, #7fd3bf)">
   <main class="ui-workspace" class:show-primary={state.libraryOpen} class:show-detail={state.showNote || state.filter === 'graph'}>
     <Library />
     <NoteList {notes} title={state.search.trim() ? 'Search' : listTitle} />
     <Reader {note} />
     <button class="ui-workspace-scrim" type="button" data-action="sidebar" aria-label="Close Library" tabindex="-1"></button>
-    <div class="toast" role="status" data-testid="toast">{state.toast}</div>
   </main>
+  {#if state.toast}<p class="ui-toast" role="status" data-testid="toast"><span>{state.toast}</span></p>{/if}
   <dialog class="ui-sheet" id="sheet" aria-labelledby="sheet-title" data-testid="dialog"></dialog>
 </ui-window>

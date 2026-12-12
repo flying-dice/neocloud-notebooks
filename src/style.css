@@ -1,131 +1,121 @@
-:root {
-  color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  color: var(--ink);
-  --paper: light-dark(#fff, #1c1c1e);
-  --card: light-dark(#f2f2f7, #2c2c2e);
-  --grouped-row: light-dark(#fff, #2c2c2e);
-  --chrome: light-dark(#f0f0f5, #1c1c1e);
-  --ink: light-dark(#000, #fff);
-  --secondary: light-dark(#66666e, #adadb4);
-  --divider: light-dark(#b9b9c0, #39393c);
-  --accent: light-dark(#0066cc, #409cff);
-  --selection: light-dark(#0066cc, #2d6db3);
-  --wash: color-mix(in srgb, var(--accent) 12%, transparent);
-  --danger: light-dark(#aa2a24, #ff8a83);
-  --ui-list-surface: var(--grouped-row);
-  --ui-list-selection: var(--selection);
-  --ui-list-secondary: var(--secondary);
-  --ui-list-separator: var(--divider);
-  --ui-unavailable-heading: var(--ink);
-  --ui-unavailable-secondary: var(--secondary);
-  --ui-sheet-surface: var(--paper);
-  --ui-sheet-max-width: 540px;
-  --ui-sheet-label: var(--ink);
-  --ui-sheet-fill: var(--chrome);
-  --ui-sheet-separator: var(--divider);
-  --ui-sheet-danger: var(--danger);
+/* What the approved Notebooks card has of its own (neocloud-apps/design/2026-12-03-migration-review/04-notebooks.png),
+   measured at 1032 and on the iPhone. The accent is the window's tint-color (App.svelte); the rest is the kit's, set
+   through its hooks. */
+
+/* The card's dividers at 205 and 470 on an iPad (portrait from 900), the reviewed 280/621 in a 1000 landscape window;
+   its #c6c6c8 hairlines; 17 pt sidebar rows, 17/22 section titles and note titles, 34 pt tiles, rounded-square task
+   boxes and 25 pt reading leading; the reviewed 16 pt bar edges with touching bar items */
+.ui-workspace {
   --ui-workspace-primary-width: calc(clamp(200px, 28.6vw, 280px) + .5px);
   --ui-workspace-list-width: calc(clamp(280px, 34vw, 340px) + .5px);
-  --ui-workspace-surface: var(--paper);
-  --ui-workspace-sidebar-surface: var(--chrome);
-  --ui-workspace-separator: var(--divider);
-  --ui-toolbar-glass-fill: var(--grouped-row);
-  --ui-toolbar-glass-border: var(--divider);
+  --ui-workspace-separator: light-dark(#c6c6c8, #3a3a44);
+  --ui-list-separator: light-dark(#c6c6c8, #3a3a44);
+  --ui-list-sidebar-font-size: 17px;
+  --ui-section-header-font-size: 17px;
+  --ui-section-header-line-height: 22px;
+  --ui-list-plain-font-size: 17px;
+  --ui-list-plain-line-height: 22px;
+  --ui-list-media-row-padding: 8px 10px;
+  --ui-icon-tile-size: 34px;
+  --ui-list-check-radius: 4px;
+  --ui-prose-line-height: 25px;
+  --ui-m-navigation-bar-edge-inset: 16px;
+  --ui-m-navigation-bar-inter-item-spacing: 0px;
+  --page-inset: 32px;
 }
 @media (width >= 900px) and (aspect-ratio < 1) {
-  :root {
-    --ui-workspace-primary-width: clamp(180px, 19.9vw, 240px);
-    --ui-workspace-list-width: clamp(240px, 25.75vw, 335px);
-  }
-}
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--paper); }
-button, input, textarea { font: inherit; color: inherit; }
-a { color: var(--accent); }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-ui-window { display: block; width: 100%; height: 100%; color: var(--ink); }
-ui-image-view { flex: none; color: inherit; }
-ui-button { color: var(--accent); min-width: 44px; min-height: 44px; }
-ui-navigation-bar { --ui-m-navigation-bar-height: 50px; }
-ui-navigation-bar h2 { margin: 0; font: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-ui-navigation-bar::part(bar) { padding-inline: 16px; }
-ui-navigation-bar::part(trailing) { gap: 0; }
-.library-tablet-title, .library-tablet-menu, .reader-tablet-title, .reader-compact-title { display: none; }
-@media (width < 700px) { .reader-compact-title { display: block; } }
-@media (width >= 900px) and (aspect-ratio < 1) {
-  .library-tablet-title, .reader-tablet-title { display: block; color: var(--ink); font-size: 17px; font-weight: 650; }
-  .library-tablet-menu { display: inline-flex; }
-  #library-title, .library-section-heading, .tablet-library-only-action,
-  .notebook-picker .ui-list-caption, .search-field:not(.search-revealed) { display: none; }
-  #library .library-tags-heading { text-transform: uppercase; color: var(--secondary); font-size: 13px; }
-  .notes-toolbar::part(title) { justify-content: flex-start; }
-}
-.graph-pane { background: var(--chrome); }
-.goto-results { list-style: none; padding: 0; margin: 8px 0; }
-.goto-results li + li { margin-block-start: 3px; }
-.meta, .compact-chevron { color: var(--secondary); }
-.chip-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#library-title { margin: 0 24px 4px; font-size: 34px; line-height: 39px; font-weight: 700; letter-spacing: -.03em; }
-#library { padding: 0 12px 12px; }
-#library h3 { margin: 22px 12px 4px; font-size: 17px; line-height: 20px; font-weight: 650; }
-.notebook-picker { margin-block-start: 8px; }
-.notebook-picker > ui-image-view { color: var(--divider); }
-.search-field { display: flex; margin: 0 16px 8px; --ui-m-search-field-height: 36px; }
-#note-list { padding: 0 16px 24px; }
-.list-summary { color: var(--secondary); padding: 0 16px 8px; font-size: 13px; }
-.ui-list-headline ui-image-view { color: light-dark(#b25000, #ff9f0a); }
-#note-list:has(> ui-content-unavailable-view), .note-detail:has(> ui-content-unavailable-view) {
-  display: grid; place-items: center; padding-block-end: 0;
+  .ui-workspace { --ui-workspace-primary-width: clamp(180px, 19.9vw, 240px); --ui-workspace-list-width: clamp(240px, 25.75vw, 335px); }
 }
 
-.reader-controls { padding: 0 16px 8px; }
-.reader-controls ui-segmented-control { display: flex; width: 100%; --ui-m-segmented-control-height: 32px; }
-.paper { padding: 8px 16px 24px; overflow-wrap: anywhere; }
-.paper h1, .write-title { margin: 0; font-size: 28px; line-height: 1.18; letter-spacing: -.03em; }
-.paper h2 { font-size: 17px; font-weight: 670; }
-.paper .meta { margin: 8px 0; font-size: 13px; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.paper .chip { display: inline-flex; max-width: 100%; margin: 0 4px 5px 0; padding: 5px 9px; border-radius: 999px; background: var(--wash); font-size: 13px; font-weight: 650; text-decoration: none; }
-.paper pre, .paper .table-wrap { overflow: auto; overflow-wrap: normal; max-width: 100%; padding: 10px; border-radius: 10px; background: var(--chrome); }
-.paper table { border-collapse: collapse; }
-.paper td, .paper th { border: 1px solid var(--divider); padding: 5px 8px; }
-.paper blockquote { border-inline-start: 3px solid var(--divider); margin-inline: 0; padding-inline: 15px; }
-.paper li:has(> .ui-list-check, > p > .ui-list-check) { list-style: none; min-height: 44px; align-content: center; }
-.paper .note-text > :is(ul, ol):has(> li > .ui-list-check) { padding-inline-start: 0; }
-.paper p, .paper li { line-height: 1.5; }
-.paper mark { background: light-dark(#fff2a8, #6e5322); color: inherit; }
+/* Bar titles: the iPad card's Notebooks and Note at the leading edge from 900 up, the iPhone's centred Notebooks */
+.library-tablet-title, .library-tablet-menu, .reader-tablet-title, .reader-compact-title { display: none; }
+@media (width < 700px) {
+  .reader-compact-title { display: block; }
+}
+@media (width >= 900px) {
+  .ui-workspace { --ui-navigation-bar-title-alignment: start; }
+  .library-tablet-title, .reader-tablet-title { display: block; font: var(--fleet-font-headline); }
+  .library-tablet-menu { display: inline-flex; }
+  .library-large-title, .library-section-heading, .tablet-library-only-action, .notebook-count,
+  .search-field:not(.search-revealed) { display: none; }
+}
+
+/* The iPad card's hairlines under the list's count and the reader's bar */
+@media (width >= 700px) {
+  .list-summary, .reader-bar { border-block-end: 1px solid var(--ui-workspace-separator); }
+}
+
+/* Library: the notebook 3 under the bar over a hairline, 13 above the rows; rows 12 in and 10 apart, their glyphs
+   and text 8 into the row; headings 12 in, 19 under the rows above */
+.library {
+  display: flex; flex-direction: column; padding: 3px 12px 12px;
+  --ui-list-sidebar-row-padding: 7px 8px; --ui-section-header-inset: 12px;
+}
+.library .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.library .ui-section-header { margin-block: 19px 9px; }
+.notebook-picker { margin-block-end: 13px; border-block-end: 1px solid var(--ui-list-separator); --ui-icon-tile-size: 36px; }
+
+/* List: search 16 in; the count in Subheadline under the title (8 into the bar while search is hidden); rows 10 in
+   and 10 under the hairline, 4 apart; the bookmark at the title's trailing edge */
+.search-field { display: flex; margin: 0 16px 8px; }
+.list-summary { padding: 0 16px 13px; font: var(--fleet-font-subheadline); }
+@media (width >= 900px) {
+  .search-field:not(.search-revealed) + .list-summary { margin-block-start: -8px; }
+}
+.notes { padding: 10px 10px 24px; }
+.notes .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.bookmark-mark { margin-inline-start: auto; }
+
+/* An empty, failed or searched-out pane centres its state (the prototype's placement) */
+.ui-workspace-scroll:has(> ui-content-unavailable-view) { display: grid; place-items: center; padding-block: 0; }
+
+/* Reader: Read/Write 20 under the bar (27 on the phone), the page 32 in (20 on the phone) */
+@media (width < 700px) {
+  .ui-workspace-detail { --page-inset: 20px; }
+  .reader-controls { padding-block-start: 27px; }
+}
+.reader-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px var(--page-inset) 0; }
+.mode { display: flex; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 20px var(--page-inset) 32px; }
+
+/* The note's title in Large Title; the date 7 under it, its tags 9 under that and the text 20 under them */
+.page-title { font: var(--fleet-font-large-title); overflow-wrap: anywhere; }
+.changed { margin-block-start: 7px; font: var(--fleet-font-subheadline); }
+.tags { margin-block-start: 9px; }
+.note-text { margin-block-start: 20px; }
+
+/* A done task reads struck through (the Notebooks browser acceptance of story 015) */
 .ui-list-check:has(input:checked) + .markdown-task-text { text-decoration: line-through; }
-.paper .note-text { margin-block: 13px 22px; font-size: 17px; }
-.paper .linked-notes + .linked-notes { border-block-start: 1px solid var(--divider); margin-block-start: 20px; padding-block-start: 6px; }
-.linked-notes .ui-list-row { background: var(--card); border-radius: 8px; color: var(--accent); margin-block-start: 8px; font-weight: 640; }
-.linked-notes .backlink-excerpt { display: block; font-weight: 400; font-size: 14px; }
-.linked-notes .ui-list-row > .ui-list-content + ui-image-view { color: var(--secondary); }
-.paper .missing-link { text-decoration: underline dotted; }
+
+/* A link to a note not written yet is dotted (decision 003) */
+.missing-link { text-decoration-style: dotted; }
+
+/* Related note and Linked from 20 under the text, a hairline 20 between them, their cards 8 apart */
+.linked { margin-block-start: 20px; }
+.linked + .linked { padding-block-start: 20px; border-block-start: 1px solid var(--ui-list-separator); }
+.linked-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+/* Write: the title (two lines at most) over the Markdown source in mono, filling the pane, and its status line */
 .note-detail.writing { display: flex; flex-direction: column; overflow: hidden; }
 .write-title {
-  margin: 0; padding-inline: 16px; margin-block-end: 8px; display: -webkit-box; -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  padding: 20px var(--page-inset) 8px; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-#draft {
-  display: block; width: 100%; flex: 1; min-height: 0; resize: none; border: 0;
-  border-block: 1px solid var(--divider); background: var(--paper);
-  font: 15px/1.45 "JetBrains Mono", ui-monospace, monospace; overflow-wrap: anywhere; padding: 12px 16px;
-}
-.editor-status { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; padding-inline: 16px; font-size: 13px; color: var(--secondary); }
-#editor-notice { margin-block-end: 8px; color: var(--danger); }
-.button { border: 0; border-radius: 999px; background: var(--chrome); min-height: 44px; padding: 7px 14px; color: var(--accent); }
-.button-fill { color: white; background: var(--selection); font-weight: 640; }
-button.danger { color: var(--danger); }
+.draft { flex: 1; min-height: 0; padding: 12px var(--page-inset); font: var(--fleet-font-mono); }
+.editor-status { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; padding-inline: var(--page-inset); }
+
+/* Go to Note: its matches 8 under the field */
+.goto-results { margin-block: 8px; }
+
+/* Graph: the notes as dots on a 1000 x 650 field with their links as lines, each a 44 pt target under its label,
+   drawn in the kit's colours */
 .graph-network { position: relative; aspect-ratio: 1000 / 650; min-height: 272px; margin: 12px 0; overflow: hidden; }
 .graph-network svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.graph-network line { stroke: var(--secondary); opacity: .45; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.graph-network .graph-node { position: absolute; left: var(--node-left); top: var(--node-top); width: 94px; min-height: 44px; display: grid; justify-items: center; align-content: start; transform: translate(-50%, -7px); padding: 0 1px; background: transparent; }
-.graph-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
-.open-node .graph-dot { outline: 2px solid var(--accent); outline-offset: 3px; }
+.graph-network line { stroke: var(--ui-list-secondary); opacity: .45; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.graph-node {
+  position: absolute; left: var(--node-left); top: var(--node-top); transform: translate(-50%, -7px);
+  display: grid; justify-items: center; align-content: start; width: 94px; min-height: 44px; padding: 0 1px; border: 0; background: none;
+}
+.graph-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ui-tint); }
+.open-node .graph-dot { outline: 2px solid var(--ui-tint); outline-offset: 3px; }
 .graph-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.toast { position: absolute; z-index: 3; inset: auto 15px 15px; justify-self: center; max-width: 30rem; text-align: center; padding: 10px 16px; pointer-events: none; overflow-wrap: anywhere; }
-.toast:not(:empty) { border-radius: 999px; background: var(--card); }
-.toast:empty { padding: 0; }

@@ -1,8 +1,9 @@
+import 'uikit-lit/styles/fleet-base';
 import 'uikit-lit/styles/fleet-list';
-import 'uikit-lit/styles/fleet-dialog';
+import 'uikit-lit/styles/fleet-prose';
 import 'uikit-lit/styles/fleet-toolbar';
 import 'uikit-lit/styles/fleet-workspace';
-import '../node_modules/uikit-lit/dist/components/molecules/content-unavailable-view.js';
+import 'uikit-lit/styles/fleet-dialog';
 import '../node_modules/uikit-lit/dist/foundation/system-fonts.js';
 import '../node_modules/uikit-lit/dist/components/templates/window.js';
 import '../node_modules/uikit-lit/dist/components/atoms/button.js';
@@ -10,33 +11,18 @@ import '../node_modules/uikit-lit/dist/components/atoms/image-view.js';
 import '../node_modules/uikit-lit/dist/components/organisms/navigation-bar.js';
 import '../node_modules/uikit-lit/dist/components/atoms/segmented-control.js';
 import '../node_modules/uikit-lit/dist/components/atoms/search-text-field.js';
+import '../node_modules/uikit-lit/dist/components/molecules/content-unavailable-view.js';
 import { UIImage } from '../node_modules/uikit-lit/dist/foundation/image.js';
 
-const files = import.meta.glob('../node_modules/@phosphor-icons/core/assets/{regular/{arrow-bend-down-right,arrow-circle-right,article,bookmark-simple,calendar,caret-left,caret-right,caret-up-down,dots-three,dots-three-circle,file-text,graph,hash,link-simple,magnifying-glass,note-pencil,sidebar,star,warning},fill/{bookmark-simple-fill,star-fill,books-fill}}.svg', {
+// SF Symbols the approved card uses that the kit's open set does not bundle.
+const files = import.meta.glob('../node_modules/@phosphor-icons/core/assets/{regular/{arrow-bend-down-right,bookmark-simple,graph},fill/book-fill}.svg', {
   eager: true, query: '?raw', import: 'default',
 });
 const icons = {
-  'arrow.right.circle': 'regular/arrow-circle-right',
-  'arrow_turn_down_right': 'regular/arrow-bend-down-right',
-  'book_closed_fill': 'fill/books-fill',
+  'arrow.turn.down.right': 'regular/arrow-bend-down-right',
+  'book.closed.fill': 'fill/book-fill',
   'bookmark': 'regular/bookmark-simple',
-  'bookmark_fill': 'fill/bookmark-simple-fill',
-  'star': 'regular/star',
-  'star_fill': 'fill/star-fill',
-  'calendar': 'regular/calendar',
-  'chevron.left': 'regular/caret-left',
-  'chevron.right': 'regular/caret-right',
-  'chevron.up.chevron.down': 'regular/caret-up-down',
-  'doc_text': 'regular/article',
-  'warning': 'regular/warning',
-  'ellipsis': 'regular/dots-three',
-  'ellipsis.circle': 'regular/dots-three-circle',
-  'link': 'regular/link-simple',
-  'magnifyingglass': 'regular/magnifying-glass',
-  'number': 'regular/hash',
-  'point_3_connected_trianglepath_dotted': 'regular/graph',
-  'sidebar.left': 'regular/sidebar',
-  'square.and.pencil': 'regular/note-pencil',
+  'point.3.connected.trianglepath.dotted': 'regular/graph',
 };
 UIImage.registerBundledSvgSymbols(Object.fromEntries(
   Object.entries(icons).map(([name, file]) => [name, files['../node_modules/@phosphor-icons/core/assets/' + file + '.svg']]),
