@@ -1,6 +1,5 @@
 <script>
   import EmptyState from './EmptyState.svelte';
-  import IconTile from './IconTile.svelte';
   import { metadata, notebook, state } from './workspace.svelte.js';
 
   let active = $derived(notebook());
@@ -53,7 +52,7 @@
       {#if !state.wide}<h3 class="ui-section-header">Notebook</h3>{/if}
       <button class="ui-list-row notebook-picker" type="button" data-action="notebook-menu"
         aria-haspopup="dialog" data-testid="notebook-actions" aria-label={active?.name ?? 'Choose Notebook'}>
-        <IconTile image="book.closed.fill" />
+        <ui-icon-tile image="book.closed.fill"></ui-icon-tile>
         <span class="ui-list-content">
           <span class="ui-list-title">{active?.name ?? 'Choose Notebook'}</span>
           {#if !state.wide}<span class="ui-list-caption ui-list-secondary">{state.notes.length} {state.notes.length === 1 ? 'note' : 'notes'}</span>{/if}

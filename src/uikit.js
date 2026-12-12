@@ -12,17 +12,19 @@ import '../node_modules/uikit-lit/dist/components/organisms/navigation-bar.js';
 import '../node_modules/uikit-lit/dist/components/atoms/segmented-control.js';
 import '../node_modules/uikit-lit/dist/components/atoms/search-text-field.js';
 import '../node_modules/uikit-lit/dist/components/molecules/content-unavailable-view.js';
+import '../node_modules/uikit-lit/dist/components/atoms/icon-tile.js';
+import { registerFleetSymbols } from 'uikit-lit/foundation';
 import { UIImage } from '../node_modules/uikit-lit/dist/foundation/image.js';
 
-// SF Symbols the approved card uses that the kit's open set does not bundle.
-const files = import.meta.glob('../node_modules/@phosphor-icons/core/assets/{regular/{arrow-bend-down-right,bookmark-simple,graph},fill/book-fill}.svg', {
+// SF Symbols the approved card uses that the kit's open set does not bundle: the shared Fleet fallbacks (bookmark, the
+// graph's point.3.connected.trianglepath.dotted), then the app's own.
+registerFleetSymbols();
+const files = import.meta.glob('../node_modules/@phosphor-icons/core/assets/{regular/arrow-bend-down-right,fill/book-fill}.svg', {
   eager: true, query: '?raw', import: 'default',
 });
 const icons = {
   'arrow.turn.down.right': 'regular/arrow-bend-down-right',
   'book.closed.fill': 'fill/book-fill',
-  'bookmark': 'regular/bookmark-simple',
-  'point.3.connected.trianglepath.dotted': 'regular/graph',
 };
 UIImage.registerBundledSvgSymbols(Object.fromEntries(
   Object.entries(icons).map(([name, file]) => [name, files['../node_modules/@phosphor-icons/core/assets/' + file + '.svg']]),

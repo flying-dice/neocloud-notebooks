@@ -148,7 +148,7 @@ class BrowserChecks(unittest.TestCase):
                         self.list_menu("Find a note")
                         expect(self.search).to_be_focused()
                     search = self.search.bounding_box()
-                    summary = self.notes.locator(".list-summary").bounding_box()
+                    summary = self.notes.locator(".ui-list-header-summary").bounding_box()
                     field = self.notes.locator("ui-search-text-field").bounding_box()
                     self.assertLessEqual(search["y"] + search["height"], field["y"] + field["height"] + 1)
                     self.assertLess(field["y"] + field["height"], summary["y"])

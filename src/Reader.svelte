@@ -39,7 +39,7 @@
 
 <section class="ui-workspace-detail ui-workspace-detail--plain ui-workspace-pane" aria-label="Note" data-testid="note-pane" inert={state.libraryOpen}>
   <!-- The iPhone card centres Notebooks between Back and its capsule; the iPad card puts Note at the leading edge. -->
-  <ui-navigation-bar class="reader-bar" appearance="transparent" title-layout={state.compact ? 'centered' : 'between-items'}>
+  <ui-navigation-bar class="reader-bar ui-workspace-pane-header" appearance="transparent" title-layout={state.compact ? 'centered' : 'between-items'}>
     <ui-button slot="leading" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-detail-back" configuration="plain"
       image="chevron.backward" data-action="back" aria-label={showingGraph ? 'Notebooks' : 'Notes list'} data-testid="note-back"></ui-button>
     {#if showingGraph}

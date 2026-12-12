@@ -27,11 +27,6 @@
   .ui-workspace { --ui-title-bar-height: 60px; --ui-navigation-bar-title-alignment: start; }
 }
 
-/* The iPad card's hairlines under the list's count and the reader's bar */
-@media (width >= 700px) {
-  .list-summary, .reader-bar { border-block-end: 1px solid var(--ui-workspace-separator); }
-}
-
 /* Library: the notebook right under the bar over a hairline, 13 above the rows; rows 12 in and 10 apart, their glyphs
    and text 8 into the row; headings 12 in, 19 under the rows above */
 .library {
@@ -42,11 +37,11 @@
 .library .ui-section-header { margin-block: 19px 9px; }
 .notebook-picker { margin-block-end: 13px; border-block-end: 1px solid var(--ui-list-separator); --ui-icon-tile-size: 36px; }
 
-/* List: search 16 in; the count in Subheadline, right under the title when there is no search field above it; rows
-   10 in and 10 under the hairline, 4 apart; the bookmark at the title's trailing edge */
-.search-field { display: flex; margin: 0 16px 8px; }
-.list-summary { padding: 0 16px 13px; font: var(--fleet-font-subheadline); }
-.notes-toolbar + .list-summary { margin-block-start: -11px; }
+/* List: search and the count (the Kit's list header), the count 13 over the hairline and right under the title when
+   there is no search field above it; rows 10 in and 10 under the hairline, 4 apart; the bookmark at the title's
+   trailing edge */
+.ui-workspace-list { --ui-list-header-padding: 0 16px 13px; }
+.notes-toolbar + .ui-list-header:not(:has(ui-search-text-field)) { margin-block-start: -11px; }
 .notes { padding: 10px 10px 24px; }
 .notes .ui-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .bookmark-mark { margin-inline-start: auto; }

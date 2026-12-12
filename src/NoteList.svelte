@@ -1,13 +1,17 @@
 <script>
-  import IconTile from './IconTile.svelte';
   import EmptyState from './EmptyState.svelte';
   import { metadata, notebook, searchExcerpt, state, timestamp } from './workspace.svelte.js';
   let { notes, title } = $props();
 
   const query = $derived(state.search.trim());
   const notebookName = $derived(notebook()?.name ?? 'Notebook');
+  const searchShown = $derived(state.ready && state.notes.length && (state.compact || state.searchVisible || query));
   // A dated note (Today’s Note, or a title such as “3 Dec 2026”) shows a calendar.
   const dated = title => /^(\d{4}-\d\d-\d\d|\d{1,2} \p{L}{3,9} \d{4})$/u.test(title);
+  // The card's pale tiles take the note's first tag's tone (#launch the accent, #research blue, #design purple); an
+  // untagged note takes the accent.
+  const tones = ['green', 'orange', 'tint', 'blue', 'purple'];
+  const tone = tag => tag ? tones[Array.from(tag).reduce((sum, char) => (sum * 31 + char.codePointAt(0)) % 10007, 0) % tones.length] : 'tint';
 </script>
 
 <section class="ui-workspace-list ui-workspace-list--plain ui-workspace-pane" aria-labelledby="list-title" data-testid="notes-pane" inert={state.libraryOpen}>
@@ -31,13 +35,17 @@
   </ui-navigation-bar>
   <!-- On the iPad card the count sits under the list's title and there is no search field: from 700 up search opens
        from Find a note. -->
-  {#if state.ready && state.notes.length && (state.compact || state.searchVisible || query)}
-    <ui-search-text-field id="search" class="search-field" placeholder="Search" maxlength="200" appearance="grouped"
-      accessibility-label="Find a note" text={state.search}
-      oneditingChanged={event => { state.search = event.detail.text; }}></ui-search-text-field>
-  {/if}
-  {#if notes.length}
-    <p class="ui-section-footer list-summary">{notes.length} {notes.length === 1 ? 'note' : 'notes'}{query ? ' in “' + notebookName + '”' : ''}</p>
+  {#if searchShown || notes.length}
+    <div class="ui-list-header" class:ui-workspace-pane-header={notes.length > 0}>
+      {#if searchShown}
+        <ui-search-text-field id="search" placeholder="Search" maxlength="200" appearance="grouped"
+          accessibility-label="Find a note" text={state.search}
+          oneditingChanged={event => { state.search = event.detail.text; }}></ui-search-text-field>
+      {/if}
+      {#if notes.length}
+        <p class="ui-list-header-summary">{notes.length} {notes.length === 1 ? 'note' : 'notes'}{query ? ' in “' + notebookName + '”' : ''}</p>
+      {/if}
+    </div>
   {/if}
   <div id="note-list" class="ui-workspace-scroll notes">
     {#if notes.length}
@@ -49,7 +57,7 @@
           <li>
             <a href="#note" class="ui-list-row ui-list-row--media" aria-current={selected}
               data-testid="note-row" data-action="note" data-id={note.id}>
-              <IconTile image={dated(note.title) ? 'calendar' : 'doc.text'} tag={tags[0]} />
+              <ui-icon-tile image={dated(note.title) ? 'calendar' : 'doc.text'} data-tone={tone(tags[0])}></ui-icon-tile>
               <span class="ui-list-content">
                 <span class="ui-list-headline">
                   <span class="ui-list-title">{note.title}</span>
